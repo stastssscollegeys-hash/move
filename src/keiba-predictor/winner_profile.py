@@ -385,29 +385,53 @@ def line(uma, name, pop, fz, conds, cards, tot, fin):
         print(f"  {'' if fin is None else str(fin) + '着 '}{uma}{name}（{pop}）{('＋' if s > 0 else '') + str(s) if got else ''} " + " ".join(t for _, t in got))
 
 
+_BY = None
+
+
+def state_by_name():
+    """馬名 → 直近の状態（winner_profile_state.pkl）。1回読んだら使い回す"""
+    global _BY
+    if _BY is None:
+        _BY = {}
+        for v in pickle.loads(STATE.read_bytes()).values():
+            if v.get("name") and (v["name"] not in _BY or _BY[v["name"]]["date"] < v["date"]):
+                _BY[v["name"]] = v
+    return _BY
+
+
+def flags_for_race(date, R, cards=None):
+    """これから走るレース（web_probs の1レース）→ {馬番: (★の数−▼の数, [当てはまった印の文])}。web_compose.py・race_brief が使う。
+    枠・年齢・斤量は出走表（web_probs）に無いので付かない。蓄積DBに成績の無い馬は「初出走」の扱い。"""
+    cards = cards or load()["cards"]
+    by = state_by_name()
+    surf = str(R.get("dist") or "")[:1]
+    m = meters(R.get("dist"))
+    cls = klass({"条件": (R.get("cond") or "") + " " + (R.get("title") or ""), "レース名": R.get("title") or ""})
+    course = f"{R['venue']}{surf}{m}m"
+    conds = ["全体", f"{surf}{dist_band(m)}", f"クラス:{cls}", f"コース:{course}"] + [c for c in cards if c.startswith("重賞:") and c[3:] and c[3:] in (R.get("title") or "")]
+    pops = sorted(R["horses"], key=lambda h: h.get("odds") or 999)
+    out = {}
+    for h in R["horses"]:
+        r = {"date": date, "競馬場": R["venue"], "騎手": h.get("jockey") or "", "人気": pops.index(h) + 1, "馬体重": h.get("weight")}
+        got = marks_for(feats(r, by.get(h["name"]), surf, m, cls, course), conds, cards)
+        out[h["uma"]] = (sum(1 if g == "★" else -1 for g, _ in got), [t for _, t in got])
+    return out
+
+
 def apply_future(D, date, only):
-    """これから走る日: web_probs の出走表に、馬ごとの直近の状態（state）から特徴を付ける。枠・年齢・斤量は出走表に無いので付かない。"""
-    cards = D["cards"]
-    S = pickle.loads(STATE.read_bytes())
-    byname = {}
-    for v in S.values():
-        if v.get("name") and (v["name"] not in byname or byname[v["name"]]["date"] < v["date"]):
-            byname[v["name"]] = v
+    """これから走る日: web_probs の出走表に、馬ごとの直近の状態（state）から特徴を付ける。"""
     P = json.loads((BASE / "daily_pdca" / "web_live" / f"{date}_web_probs.json").read_text(encoding="utf-8"))["races"]
-    tot = collections.Counter()
     for key, R in sorted(P.items(), key=lambda kv: str(kv[1].get("start") or "").zfill(5)):
         if only and key not in only:
             continue
-        surf = str(R.get("dist") or "")[:1]
-        m = meters(R.get("dist"))
-        cls = klass({"条件": (R.get("cond") or "") + " " + (R.get("title") or ""), "レース名": R.get("title") or ""})
-        course = f"{R['venue']}{surf}{m}m"
-        conds = ["全体", f"{surf}{dist_band(m)}", f"クラス:{cls}", f"コース:{course}"] + [c for c in cards if c.startswith("重賞:") and c[3:] and c[3:] in (R.get("title") or "")]
-        print(f"\n■ {key} {R.get('title', '')} {R.get('dist', '')}（{cls}）")
-        pops = sorted(R["horses"], key=lambda h: h.get("odds") or 999)
+        fl = flags_for_race(date, R, D["cards"])
+        pops = {h["uma"]: i + 1 for i, h in enumerate(sorted(R["horses"], key=lambda h: h.get("odds") or 999))}
+        print()
+        print(f"■ {key} {R.get('title', '')} {R.get('dist', '')}")
         for h in sorted(R["horses"], key=lambda h: h["uma"]):
-            r = {"date": date, "競馬場": R["venue"], "騎手": h.get("jockey") or "", "人気": pops.index(h) + 1, "馬体重": h.get("weight")}
-            line(h["uma"], h["name"], f"{pops.index(h) + 1}人気", feats(r, byname.get(h["name"]), surf, m, cls, course), conds, cards, tot, None)
+            s_, tx = fl[h["uma"]]
+            if tx:
+                print(f"  {h['uma']}{h['name']}（{pops[h['uma']]}人気）{('＋' if s_ > 0 else '') + str(s_)} " + " ".join(tx))
 
 
 def apply_done(D, date, only):

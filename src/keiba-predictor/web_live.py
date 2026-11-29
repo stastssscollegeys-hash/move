@@ -276,7 +276,8 @@ def main():
             x = info[(v, R, u)]
             hs.append(dict(uma=int(u), name=x["馬名"], odds=float(oi), p_model=round(float(pi), 4), p_market=round(float(qi), 4),
                            jockey=x["騎手"], trainer=x["厩舎"], new=x["horse_id"].startswith("web:"), weight=x.get("体重表示", ""),
-                           p_b1=(b1.get((v, R)) or {}).get(int(u)), xw=round(float(xi), 5)))   # weight=馬体重の表示（例 476(+4)・発表前は空）2026-11-15
+                           p_b1=(b1.get((v, R)) or {}).get(int(u)), xw=round(float(xi), 5),
+                           sire=x.get("父") or "", damsire=x.get("母父") or "", waku=x.get("枠"), sexage=x.get("性齢") or "", kin=x.get("斤量_kg")))   # 2026-11-29: 蓄積DBと勝ち馬の型で使う   # weight=馬体重の表示（例 476(+4)・発表前は空）2026-11-15
         out[f"{v}{R}"] = dict(venue=v, R=R, n=len(uma), **{k: meta[(v, R)][k] for k in ("title", "start", "dist", "baba", "cond", "rid")}, horses=hs)
     OUT.mkdir(parents=True, exist_ok=True)
     f = OUT / f"{a.date}_web_probs.json"

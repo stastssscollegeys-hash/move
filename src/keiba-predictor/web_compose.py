@@ -467,6 +467,7 @@ def main():
     ap.add_argument("--ana", type=int); ap.add_argument("--hoken", action="store_true"); ap.add_argument("--no-odds", action="store_true")
     ap.add_argument("--post", action="store_true", help="投稿用の買い目の表記（v3）も出す")
     ap.add_argument("--no-tier", action="store_true", help="◎の割安さで強さを変えない（2026-11-18より前の組み方）")
+    ap.add_argument("--no-caution", action="store_true", help="◎が「▼が多い×時計の指数4位以下」でも型・予算を替えない")
     ap.add_argument("--pattern", default="auto", help="買い目の型。auto＝区分の表から引く（既定）／K1〜K34 で指定")
     a = ap.parse_args()
     d = json.load(open(WL.OUT / f"{a.date}_web_probs.json", encoding="utf-8"))
@@ -480,7 +481,30 @@ def main():
             d["races"][k]["_lead"] = (_st - _dt.datetime.fromisoformat(_at[:16])).total_seconds() / 60
             if d["races"][k]["_lead"] >= EARLY_MIN:
                 print(f"  ※ {k}: オッズは発走の約{d['races'][k]['_lead']/60:.0f}時間前のもの。割安さを割り引いて帯を決めた（直前に python web_quick.py --date {a.date} で計算し直すと外れる）")
-        r = compose(d["races"][k], a.budget, a.keep, a.ana, a.hoken, not a.no_odds, not a.no_tier, a.pattern)
+        _bud, _pat = a.budget, a.pattern
+        try:                                     # 2026-11-29: 蓄積データの物差し（勝ち馬の型の★▼・時計の指数の順位）を◎に当てる（SKILL §0i ⑥）
+            import winner_profile as _WP, yoko_hikaku as _YH
+            _fl, _rk = _WP.flags_for_race(a.date, d["races"][k]), _YH.ranks_for_race(a.date, d["races"][k])
+            _hs, _mk = WP.marks_of(d["races"][k])
+            if _mk:
+                _line = []
+                for _m, _h in _mk:
+                    _s, _tx = _fl.get(_h["uma"], (0, [])); _p = _rk.get(_h["uma"], (None, None))[0]
+                    _line.append(f"{_m}{_h['uma']} 指数{str(_p) + '位' if _p else 'なし'}・★▼{('+' if _s > 0 else '') + str(_s)}")
+                print("  蓄積データ: " + " ／ ".join(_line))
+                _u = _mk[0][1]["uma"]; _s, _tx = _fl.get(_u, (0, [])); _p = _rk.get(_u, (None, None))[0]
+                if _s < 0 and (_p is None or _p > 3) and not a.no_caution:
+                    _g = bool(re.search(r"G(I{1,3}|[123])", d["races"][k].get("title") or ""))
+                    print(f"  ⚠ ◎{_u} は「▼が多い」かつ「時計の指数が{'なし' if _p is None else str(_p) + '位'}」＝2026年の台帳ではこの形の◎は3着内37%・回収23%（49レース）。"
+                          + ("重賞なので予算はそのまま、型を2頭軸（K7）にした" if _g else "型を2頭軸（K7）に、予算を半分にした") + "（外すなら --no-caution）")
+                    print("     ▼の中身: " + " ".join(t for t in _tx if t.startswith("▼")))
+                    if _pat == "auto":
+                        _pat = "K7"
+                    if not _g:
+                        _bud = max(1000, a.budget // 2 // 100 * 100)
+        except Exception as _e:
+            print("  （蓄積データの物差しは付けられなかった:", repr(_e)[:80], "）")
+        r = compose(d["races"][k], _bud, a.keep, a.ana, a.hoken, not a.no_odds, not a.no_tier, _pat)
         show(k, d["races"][k], r)
         if a.post:
             print(chr(10) + fmt_post(r) + chr(10))

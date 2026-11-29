@@ -112,6 +112,24 @@ def test():
     print("保存:", OUT)
 
 
+_ST = None
+
+
+def ranks_for_race(date, R):
+    """これから走るレース（web_probs の1レース）→ {馬番: (近3走の最良指数の順位 or None, その指数 or None)}。web_compose.py・race_brief が使う。"""
+    global _ST
+    if _ST is None:
+        _ST = pickle.loads(STATE.read_bytes())
+    surf = str(R.get("dist") or "")[:1]
+    best = {}
+    for h in R["horses"]:
+        same = [x for x in _ST["hist"].get(h["name"], []) if x[0] < date and x[4][:1] == surf and x[10] is not None]
+        if same[-3:]:
+            best[h["uma"]] = max(x[10] for x in same[-3:])
+    rk = {u: i + 1 for i, u in enumerate(sorted(best, key=lambda u: -best[u]))}
+    return {h["uma"]: (rk.get(h["uma"]), best.get(h["uma"])) for h in R["horses"]}
+
+
 def show(date, race, ratings):
     S = pickle.loads(STATE.read_bytes())
     H = S["hist"]
