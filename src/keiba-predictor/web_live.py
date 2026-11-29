@@ -23,6 +23,7 @@ from bs4 import BeautifulSoup
 
 sys.stdout.reconfigure(encoding="utf-8")
 import ev_engine as E
+import os
 import ev_live as L
 
 UA = {"User-Agent": "Mozilla/5.0"}
@@ -220,9 +221,24 @@ def main():
     cache = pickle.loads(mf.read_bytes())
     beta, w = cache["beta"], cache["w"]
     print("係数:", mf.name, cache.get("made_at"))
+    if len(w) != len(E.F):
+        raise SystemExit(f"係数の数（{len(w)}）と特徴量の数（{len(E.F)}）が合いません。目印18個入りの係数は python web_fit_cache.py で作る。以前の係数で回すなら HYPO=0 を付けて --model 20261101")
     # 履歴＋最新成績＋当日の出走表で特徴量を作る（学習はしない＝前回の係数を使う）
     n_hist, extra, last = L.train_all()
     live = [r for r in rows if r["単勝オッズ"] and r["単勝オッズ"] < 900]
+    if os.environ.get("HYPO") != "0":             # 2026-11-28: 買い・消しの目印18個（別プロセスで計算＝履歴を二重に載せない）
+        import subprocess, tempfile
+        td = tempfile.mkdtemp(); fi, fo = os.path.join(td, "live.json"), os.path.join(td, "flags.json")
+        KS = ("date", "競馬場", "R", "馬番", "馬名", "horse_id", "性齢", "距離", "騎手", "馬体重", "単勝オッズ", "頭数", "条件", "レース名", "馬場状態", "枠")
+        open(fi, "w", encoding="utf-8").write(json.dumps([{k: v for k, v in r.items() if k in KS} for r in live], ensure_ascii=False))
+        rc = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "web_hypo_flags.py"), "--date", a.date, "--live-json", fi, "--out", fo],
+                            capture_output=True, text=True, encoding="utf-8", errors="replace")
+        if rc.returncode or not os.path.exists(fo):
+            raise SystemExit("目印の計算に失敗: " + (rc.stderr or "")[-300:])
+        fl = json.loads(open(fo, encoding="utf-8").read())
+        for r in live:
+            r["_hypo"] = fl.get(f"{r['競馬場']}|{int(r['R'])}|{int(r['馬番'])}") or []
+        print("目印:", (rc.stdout.strip().splitlines() or [""])[-1])
     orig = E.load_rows
     E.load_rows = lambda: orig() + extra
     races, _ = E.build(extra_rows=live)
@@ -252,14 +268,15 @@ def main():
     for r in liv:
         v, R = r["key"][1], r["key"][2]
         p = E.probs(r, beta, w)
+        xw = r["X"] @ w                              # 特徴の点（オッズが動いても変わらない部分）。web_quick.py が直前のオッズで計算し直すのに使う（2026-11-29）
         q = r["q"]
         uma = r["uma"]
         hs = []
-        for u, pi, qi, oi in zip(uma, p, q, r["odds"]):
+        for u, pi, qi, oi, xi in zip(uma, p, q, r["odds"], xw):
             x = info[(v, R, u)]
             hs.append(dict(uma=int(u), name=x["馬名"], odds=float(oi), p_model=round(float(pi), 4), p_market=round(float(qi), 4),
                            jockey=x["騎手"], trainer=x["厩舎"], new=x["horse_id"].startswith("web:"), weight=x.get("体重表示", ""),
-                           p_b1=(b1.get((v, R)) or {}).get(int(u))))   # weight=馬体重の表示（例 476(+4)・発表前は空）2026-11-15
+                           p_b1=(b1.get((v, R)) or {}).get(int(u)), xw=round(float(xi), 5)))   # weight=馬体重の表示（例 476(+4)・発表前は空）2026-11-15
         out[f"{v}{R}"] = dict(venue=v, R=R, n=len(uma), **{k: meta[(v, R)][k] for k in ("title", "start", "dist", "baba", "cond", "rid")}, horses=hs)
     OUT.mkdir(parents=True, exist_ok=True)
     f = OUT / f"{a.date}_web_probs.json"

@@ -148,6 +148,25 @@ F = [
     "休み明け×前走重賞3着内", "重賞で連対の経験", "G1で連対の経験",
     # 勝ち馬とのタイム差（2026-11-19 外部の考え方メモ「着順は悪くても僅差だった馬を人気が見落とす」から）。WINMARGIN=1 で試す
     "勝ち馬との差（直近3走の最小・秒）", "直近3走で4着以下かつ0.5秒差以内の回数", "勝ち馬との差データなし",
+    # 買い・消しの目印18個（2026-11-28 hypo_test.py・hypo_stage2_test.py。値は hypo_flags_dump.py が作る db/hypo_flags.pkl から）。HYPO=1 で試す
+    "目印: 前走のレベル高×前走4〜9着",
+    "目印: 前走の相手から次走の勝ち馬が2頭以上",
+    "目印: 近5走 3着内が人気より少ない（-0.8以下）",
+    "目印: 近5走 3着内が人気より多い（+0.8以上）",
+    "目印: 近5走 人気より着順が下（平均-0.2以下）",
+    "目印: 外国人騎手から日本人騎手へ",
+    "目印: 馬体重 440kg未満",
+    "目印: 叩き2戦目×前走6着以下",
+    "目印: 休み明け 180日以上",
+    "目印: 2連勝中",
+    "目印: 前走 逃げ（最初のコーナー2番手以内）で6着以下",
+    "目印: 前走 16頭以上の外枠（7・8枠）で6着以下",
+    "目印: 中2週以内（9〜15日）",
+    "目印: 近5走の平均着順が9着以下×単勝30倍未満",
+    "目印: 前走 1800m以上・前半が速い流れを逃げて負け",
+    "目印: 前走 前半が速い流れ（前後半差-1.5秒以上）で先行して負け",
+    "目印: 6歳以上（全クラス）",
+    "目印: 前走 0.5秒以上の差で1着（楽勝）",
 ]
 F_ALL = list(F)
 IX = {name: i for i, name in enumerate(F_ALL)}
@@ -181,11 +200,14 @@ if os.environ.get("NEWBIE") != "1":
 WINMARGIN = ["勝ち馬との差（直近3走の最小・秒）", "直近3走で4着以下かつ0.5秒差以内の回数", "勝ち馬との差データなし"]
 if os.environ.get("WINMARGIN") != "1":                  # 検証が済むまでは学習に使わない（WINMARGIN=1 で試す・2026-11-19）
     EXTRA = EXTRA + WINMARGIN
+HYPO = [n for n in F_ALL if n.startswith("目印: ")]
+if os.environ.get("HYPO") == "0":                       # 2026-11-28 採用（年ごとの前向き検証 +0.00664→+0.00800、8年中7年で改善。EV≧1.0 の単勝 9,113点105.2%→13,577点106.8%）。HYPO=0 で外せる
+    EXTRA = EXTRA + HYPO
 if os.environ.get("CHOKYO") == "0":                       # 2026-10-05 採用（年ごとの前向き検証 +0.00606→+0.00657、8年中7年で改善）。CHOKYO=0 で外せる
     EXTRA = EXTRA + CHOKYO
 KEEP = [i for i, n in enumerate(F_ALL) if n not in EXTRA]
 # 台帳に書く確率エンジンの版（切り替え前後の成績を分けて見るため）
-MODEL_VERSION = "2026-10-14 調教＋馬の得意条件" if "馬体重 439kg以下" not in EXTRA else "2026-10-05 調教"
+MODEL_VERSION = "2026-11-28 調教＋馬の得意条件＋目印18" if os.environ.get("HYPO") != "0" else "2026-10-14 調教＋馬の得意条件" if "馬体重 439kg以下" not in EXTRA else "2026-10-05 調教"
 BUILD_INFO = {}                 # build の副産物（当日の再計算用: 人気順位ごとの3着内率 exp3）。benter_live.py が使う
 F = [F_ALL[i] for i in KEEP]
 
@@ -589,6 +611,15 @@ def build(extra_rows=None):
             nf = int(((fr >= 0.6) & has).sum())
             X[:, IX["先行争い（前で運ぶ馬の数）×自分の前傾"]] = np.where(has, (nf - 2.5) / 2.0 * (fr - 0.4), 0.0)
             X[:, IX["単騎逃げ濃厚"]] = ((fr >= 0.6) & has & (nf == 1)).astype(float)
+            if os.environ.get("HYPO") != "0":
+                if "hypo" not in BUILD_INFO:
+                    import pickle as _pk
+                    _hp = DB / "hypo_flags.pkl"
+                    BUILD_INFO["hypo"] = _pk.loads(_hp.read_bytes()) if _hp.exists() else {"flags": [], "data": {}}
+                _hd, _hn = BUILD_INFO["hypo"]["data"], BUILD_INFO["hypo"]["flags"]
+                for i, h in enumerate(hs):
+                    for j in (h.get("_hypo") if h.get("_live") else _hd.get((k[0], k[1], k[2], h["_u"]))) or ():
+                        X[i, IX["目印: " + _hn[j]]] = 1.0
             out.append(dict(key=k, q=np.array(q), X=X[:, KEEP], win=-1 if hs[0].get("_live") else [h["_f"] == 1 for h in hs].index(True),
                             odds=np.array([h["_o"] for h in hs]), uma=[h["_u"] for h in hs],
                             part="live" if hs[0].get("_live") else "train" if d < cut1 else "valid" if d < cut2 else "test",

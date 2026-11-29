@@ -16,6 +16,7 @@
 強さ（2026-11-18〜）: ◎の割安さ 1.15未満＝見送り（予算の3割の少額で試算だけ）／1.15〜1.30＝通常／1.30以上＝単勝を本線（45%）。--no-tier で無効
 出力: 買い目（100円単位）、◎が1着／2着／3着／着外のとき何%を拾えるか、どれかが当たる確率、券ごとの的中確率と（オッズが取れれば）期待値、当たっても損になる割合。
 """
+import re
 import argparse
 import itertools
 import json
@@ -147,10 +148,13 @@ def pick_pattern(f):
     return e["pattern"], f"{'・'.join(path) or '全レース'} の10年の成績（{e['n']:,}レース）: 当たる{e['hit']:.0f}%・プラス{e['plus']:.0f}%・回収{e['roi']:.0f}%（前半{e['front']:.0f}／後半{e['back']:.0f}）{alt}"
 
 
+SMALL_PATTERNS = ("K7", "K17", "K18", "K19", "K20", "K21", "K22", "K30", "K34")     # 点数の少ない型（見送りの帯で使う・2026-11-28）
+
+
 def tickets_for(SH, H, o, t, D, ana, budget):
     """型（配分）から買い目を並べる → [[券種, 組, 金額, 役割], …]。金額は100円単位。合計は budget に合わせる（余りは1つ目の点へ）
     配分のキー: 「単勝◎」「複勝穴」／「馬連◎-○」「ワイド○-穴」「馬連◎-△」（△は紐の全部へ均等）／「馬単○→◎」／
-                「馬連BOX」「ワイドBOX」（◎○▲の3点へ均等）／「3連複」（◎-○▲-印の全部）「3連複2軸」（◎-○-印の全部）「3連複穴」（◎-穴-印の全部）「3連複1点」（◎-○-▲）／「3連単」（◎→○▲→印・100円ずつ）
+                「馬連BOX」「ワイドBOX」（◎○▲の3点へ均等）／「3連複」（◎-○▲-印の全部）「3連複2軸」（◎-○-印の全部）「3連複穴」（◎-穴-印の全部）「3連複1点」（名前は以前のまま。2026-11-28 から ◎-○▲-印の全部 のフォーメーション）／「3連単」（◎→○▲→印・100円ずつ）
     馬がいない印（穴がいない・▲がいない等）のキーは飛ばし、その分は1つ目の点に寄る"""
     core = [x for x in (o, t) if x is not None]; D = [d for d in D if d is not None]
     aite = [x for x in core + D + ([ana] if ana else []) if x is not None]
@@ -178,8 +182,9 @@ def tickets_for(SH, H, o, t, D, ana, budget):
         elif k == "3連複穴":
             spread("3連複", [tuple(sorted((H, ana, y))) for y in core + D if ana], yen, "穴が3着まで（高配当）")
         elif k == "3連複1点":
-            if len(core) == 2:
-                put("3連複", (H, o, t), yen)
+            # 2026-11-28 ユーザー指摘「3連複1点だけで1,000円は攻めすぎ。3連複は軸流しかフォーメーション」→ 1点買いをやめ、
+            #   ◎―○▲―印の全部 のフォーメーション（各100円〜）にする。△と穴も買い目に入る（印の馬は必ず買い目に入れる）
+            spread("3連複", [tuple(sorted((H, x, y))) for x in core for y in aite if y != x], yen)
         elif k == "3連単":
             for x in core:
                 for y in aite:
@@ -201,10 +206,20 @@ def tickets_for(SH, H, o, t, D, ana, budget):
             pairs = [(u, v) for u in who[x1] for v in who[x2]]
             role = ("穴の押さえ" if "穴" in k and "◎" in k else f"{x1}と{x2}が" + ("2着まで" if typ == "馬連" else "3着まで"))
             spread(typ, [tuple(sorted(c)) for c in pairs], yen, role)
+    # 2026-11-28: 3連複・3連単は1点に厚く置かない（当たる見込みが1〜3%の点に予算の1割が乗っていた）。1点の上限＝予算の3%（最低100円）。余りは1つ目の点へ
+    cap = max(100, int(budget * .03 // 100) * 100)
+    for x in T:
+        if x[0] in ("3連複", "3連単") and x[2] > cap:
+            x[2] = cap
     rest = budget - sum(x[2] for x in T)
     if T:
         T[0][2] = max(100, T[0][2] + rest)
     return T
+
+EARLY_MIN, EARLY_POW = 360, 0.5     # 発走の6時間以上前の版は、割安さの「1からの離れ」を半分に見て帯を決める（1.30→1.14・1.50→1.22）。
+#   根拠（web_lead_test.py・Web版9日）: 6時間以上前の版は、こちらの計算をそのまま使うと市場より悪い（◎の単勝57%・1.15〜1.30の帯は46%）。発走30分前までの版は市場より良い。
+#   印の順番は変えない（帯＝予算と型だけ）。直前に web_quick.py で計算し直せば、この割り引きは掛からない
+
 
 def tier_of(ratio):
     return "見送り" if ratio < TIER_LO else "単勝本線" if ratio >= TIER_HI else "通常"
@@ -221,7 +236,11 @@ def compose(race, budget=10000, keep=(), ana=None, hoken=False, use_odds=True, t
     H = M["◎"][0]; o = (M["○"] or [None])[0]; t = (M["▲"] or [None])[0]
     D = M["△"] + [u for u in keep if u not in [H, o, t] + M["△"]]
     used = {H, o, t} | set(D)
-    ratio = WP.value_ratio(race); tr = tier_of(ratio) if tier else "通常"   # 2026-11-26: 強さは「レースの割安さ」（割安さ1位の馬の比）で決める
+    ratio = WP.value_ratio(race)
+    lead = race.get("_lead")                       # 版を作ってから発走までの分（main が入れる）
+    early = bool(lead is not None and lead >= EARLY_MIN and ratio > 1)
+    ratio_t = ratio ** EARLY_POW if early else ratio      # 2026-11-29: 6時間以上前のオッズで測った割安さは、帯を決めるときだけ割り引く（web_lead_test.py）
+    tr = tier_of(ratio_t) if tier else "通常"   # 2026-11-26: 強さは「レースの割安さ」（割安さ1位の馬の比）で決める
     # 前向きに確かめる候補（まだ買い目には使わない）: S3 穴の基準（6番人気以下・割安さ1.3以上・確率2%以上）／S4 5頭目の印（印なしで割安さ1位・確率3%以上）
     rt = lambda h: h["p_model"] / h["p_market"]
     c3 = [h for h in hs if h["uma"] not in used and h["pop"] >= 6 and h["p_model"] >= .02 and rt(h) >= 1.3]
@@ -229,7 +248,7 @@ def compose(race, budget=10000, keep=(), ana=None, hoken=False, use_odds=True, t
     c4 = [h for h in hs if h["uma"] not in used and h["p_model"] >= .03]
     s4 = max(c4, key=rt)["uma"] if c4 else None
     if ana is None:
-        c = [h for h in hs if h["uma"] not in used and h["pop"] >= 6 and h["p_model"] >= .02]
+        c = [h for h in hs if h["uma"] not in used and h["pop"] >= 6 and h["p_model"] >= .02 and (h.get("odds") or 999) < 100]   # 2026-11-28: 単勝100倍以上は穴にしない（10年で単勝49%）
         ana = max(c, key=lambda h: h["p_model"] / h["p_market"])["uma"] if c else None
     o_ratio = rt(by[o]) if o else 0; ana_ratio = rt(by[ana]) if ana else 0
     if not tier:
@@ -243,11 +262,23 @@ def compose(race, budget=10000, keep=(), ana=None, hoken=False, use_odds=True, t
                    max(h["p_market"] for h in race["horses"]) / qs, (rt(by[t]) if t else 0), len(M["△"]), race.get("dist", ""), race.get("cond", "") + " " + race.get("title", ""), race.get("baba", ""),
                    odds_hon=by[H]["odds"], pop_o=(by[o]["pop"] if o else 0), pop_t=(by[t]["pop"] if t else 0), hon_is_p=(Ph == H), has_ana=bool(ana), venue=race.get("venue", ""), top3_p=sum(pm[:3]))
         pat, why = pick_pattern(fx)
+    # 2026-11-28 ユーザー方針: 重賞（G1・G2・G3）は、見送りの帯でも印と買い目を通常の予算でしっかり出す（発信でファンを増やすため）。
+    #   そのかわり投稿に「計算上は見送り推奨の帯」と注記する。予算も型も絞らない
+    graded = bool(re.search(r"G(I{1,3}|[1-3])\b|Ｇ[１２３ⅠⅡⅢ]", str(race.get("cond", "")) + " " + str(race.get("title", ""))))
+    if tr == "見送り" and (not pattern or pattern == "auto") and tier and pat not in SMALL_PATTERNS and not graded:
+        # 2026-11-28: 見送りの帯は予算を絞るので、点数の多い型だと単勝が100円になる → 点数の少ない型に替える（SKILL §0d）
+        alt = "K7" if (o and o_ratio >= 1.0) else "K34"
+        why = f"表の型は {pat} {PATTERNS[pat][0]}。見送りの帯で予算が小さいので、点数の少ない {alt} に替えた ｜ " + why; pat = alt
     SH = PATTERNS[pat][1]
-    if tr == "見送り":
+    if tr == "見送り" and not graded:
         budget = max(r100(budget * LOW_BUDGET), 1000)
     core = [x for x in (o, t) if x is not None]
     T = tickets_for(SH, H, o, t, D, ana, budget)
+    # 2026-11-28: 割安さ0.85未満の馬（◎以外）がらみの点は最小の100円（10年・全馬で単勝53%・複勝58%）
+    low = {h["uma"] for h in hs if rt(h) < .85 and h["uma"] != H}
+    for x in T:
+        if x[2] > 100 and any(u in low for u in x[1]):
+            x[2] = 100
     if hoken and len(core) == 2:
         T.append(["馬連", tuple(sorted((o, t))), r100(budget * .10), "◎抜きの保険"])
     # ── 確率（モデル・全頭 Harville）──
@@ -285,6 +316,27 @@ def compose(race, budget=10000, keep=(), ana=None, hoken=False, use_odds=True, t
                 # 複勝・馬単・3連単のオッズはまだ取っていない（期待値は出さない。的中の確率だけ出す）
         except Exception as e:
             print("（組み合わせオッズは取れず:", str(e)[:60], "）")
+    # 2026-11-28 足切り（combo_band_baseline_test.py）: 当たる見込みが ワイド2%未満・馬連1%未満・3連複0.1%未満・3連単0.01%未満・馬単0.5%未満 の点は入れない。
+    #   その点の馬（◎以外）に割安さ1.30以上がいるときだけ残す。落とした点は dropped に入れて表示する
+    CUT = {"ワイド": .02, "馬連": .01, "3連複": .001, "3連単": .0001, "馬単": .005}
+    pt0 = np.zeros(len(T))
+    for a in range(n):
+        for b in range(n):
+            if b == a:
+                continue
+            for c in range(n):
+                if c in (a, b) or Tn[a, b, c] <= 0:
+                    continue
+                for j, x in enumerate(T):
+                    if hit(x, a, b, c):
+                        pt0[j] += Tn[a, b, c]
+    hi_val = {h["uma"] for h in hs if rt(h) >= 1.30}
+    dropped = [(x, float(pp_)) for x, pp_ in zip(T, pt0) if x[0] in CUT and pp_ < CUT[x[0]] and not any(u in hi_val and u != H for u in x[1])]
+    if dropped and len(dropped) < len(T):
+        dk = {id(x) for x, _ in dropped}
+        T = [x for x in T if id(x) not in dk]; tot = sum(x[2] for x in T)
+    else:
+        dropped = []
     pos = np.zeros(4); cov = np.zeros(4); anyhit = 0.0; gami = 0.0; pt = np.zeros(len(T)); ev_ret = 0.0
     for a in range(n):
         for b in range(n):
@@ -310,7 +362,7 @@ def compose(race, budget=10000, keep=(), ana=None, hoken=False, use_odds=True, t
                     if any(hs_) and ret < tot:
                         gami += pr
     return dict(H=H, o=o, t=t, D=D, ana=ana, tickets=T, total=tot, pos=pos, cov=cov, anyhit=anyhit, pt=pt, odds=odds, ev=ev_ret / tot if odds else None,
-                gami=gami / anyhit if odds and anyhit else None, by=by, ratio=ratio, tier=tr, s3=s3, s4=s4, pattern=pat, pattern_name=PATTERNS[pat][0], why=why, o_ratio=o_ratio, ana_ratio=ana_ratio)
+                gami=gami / anyhit if odds and anyhit else None, dropped=dropped, graded=graded, by=by, ratio=ratio, tier=tr, s3=s3, s4=s4, pattern=pat, pattern_name=PATTERNS[pat][0], why=why, o_ratio=o_ratio, ana_ratio=ana_ratio)
 
 
 CIRC = "①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱"
@@ -380,6 +432,8 @@ def fmt_post(r):
         L += [f"1着 ◎{c(H)}", f"2着 {''.join(c(u) for u in c2)}", f"3着 {''.join(c(u) for u in c3_)}", f"各{t3[0][2]:,}円", "・◎が勝ったときに高配当を狙う", ""]
     pos, cov = r["pos"], r["cov"]
     L.append(f"どれかが当たる確率 約{r['anyhit']*100:.0f}%")
+    if r.get("tier") == "見送り" and r.get("graded"):
+        L.append("※計算上は「見送り推奨」のレースです（◎の割安さが基準の1.15に届かず、買う強い理由が薄い）。重賞なので印と買い目は出しますが、金額は控えめがおすすめです")
     L.append("◎が" + "・".join(f"{lab}なら{cov[i]/max(pos[i],1e-9)*100:.0f}%" for i, lab in enumerate(("1着", "2着", "3着"))) + "を拾える形"
              + (f"／◎が着外でも{cov[3]/max(pos[3],1e-9)*100:.0f}%を拾える" if cov[3] > 0 else ""))
     return chr(10).join(L)
@@ -390,6 +444,8 @@ def show(k, race, r):
     by = r["by"]; nm = lambda u: f"{u}{by[u]['name'][:8]}"
     print(f"■ {k} {race['title']} {race['dist']} {race['n']}頭")
     note = {"見送り": "＝見送り（公開しない。出すなら少額）", "単勝本線": "＝単勝を本線", "通常": "＝通常"}[r["tier"]]
+    if r["tier"] == "見送り" and r.get("graded"):
+        note = "＝見送りの帯。ただし重賞なので印と買い目は通常の予算で出す（投稿に「計算上は見送り推奨」と注記する）"
     print(f"  型: {r['pattern']} {r['pattern_name']} ｜ {r['why']}")
     print(f"  判断の材料: ○の割安さ {r['o_ratio']:.2f}" + ("（○も割安）" if r["o_ratio"] >= O_VALUE else "") + f" ／ 穴の割安さ {r['ana_ratio']:.2f}" + ("（割安な穴）" if r["ana_ratio"] >= ANA_VALUE else ""))
     print(f"  ◎の割安さ {r['ratio']:.2f} {note}" + (f" ／ 候補S3の穴 {nm(r['s3'])}" if r["s3"] else "") + (f" ／ 候補S4の5頭目 {nm(r['s4'])}" if r["s4"] else ""))
@@ -398,6 +454,8 @@ def show(k, race, r):
         o_ = r["odds"].get((typ, cb)) if r["odds"] else None
         print(f"   {typ:4} {'-'.join(map(str, cb)):9} {yen:6,}円  当たる{p_*100:5.1f}%" + (f"  オッズ{o_:7.1f}  期待値{p_*o_:5.2f}" if o_ else "") + f"  〔{role}〕")
     pos, cov = r["pos"], r["cov"]
+    if r.get("dropped"):
+        print("  足切りで外した点（当たる見込みが低すぎる）: " + "／".join(f"{x[0]}{'-'.join(map(str, x[1]))}（{p_*100:.2f}%）" for x, p_ in r["dropped"][:12]) + (f" ほか{len(r['dropped'])-12}点" if len(r["dropped"]) > 12 else ""))
     print(f"  合計 {r['total']:,}円 ／ どれかが当たる {r['anyhit']*100:.1f}%" + (f" ／ 期待回収率 {r['ev']:.2f} ／ 当たっても損 {r['gami']*100:.0f}%" if r["ev"] else ""))
     print("  場面ごと: " + " ｜ ".join(f"◎{lab} {pos[i]*100:.1f}%→拾える{cov[i]/max(pos[i],1e-9)*100:.0f}%" for i, lab in enumerate(("1着", "2着", "3着", "着外"))))
 
@@ -414,7 +472,14 @@ def main():
     d = json.load(open(WL.OUT / f"{a.date}_web_probs.json", encoding="utf-8"))
     print("オッズ取得:", d.get("made_at"))
     out = {}
+    import datetime as _dt, re as _re
     for k in a.race:
+        _m = _re.match(r"\s*(\d+):(\d+)", str(d["races"][k].get("start") or "")); _at = d["races"][k].get("quick_at") or d.get("made_at") or ""
+        if _m and len(_at) >= 16:
+            _st = _dt.datetime(int(a.date[:4]), int(a.date[4:6]), int(a.date[6:]), int(_m.group(1)), int(_m.group(2)))
+            d["races"][k]["_lead"] = (_st - _dt.datetime.fromisoformat(_at[:16])).total_seconds() / 60
+            if d["races"][k]["_lead"] >= EARLY_MIN:
+                print(f"  ※ {k}: オッズは発走の約{d['races'][k]['_lead']/60:.0f}時間前のもの。割安さを割り引いて帯を決めた（直前に python web_quick.py --date {a.date} で計算し直すと外れる）")
         r = compose(d["races"][k], a.budget, a.keep, a.ana, a.hoken, not a.no_odds, not a.no_tier, a.pattern)
         show(k, d["races"][k], r)
         if a.post:

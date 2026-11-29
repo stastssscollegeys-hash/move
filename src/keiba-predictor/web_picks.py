@@ -166,3 +166,42 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
+# ───── 穴党版の「穴の期待度」（2026-11-28 改訂・SKILL §3m／§0d）─────
+# 10年・全馬（odds_band_baseline_test.py）: 割安さ1.30以上×単勝15〜50倍 118.6%／×5〜15倍 107.0%／×50倍以上 71.4%
+#   1.15〜1.30 は 90〜96%／1.00〜1.15 は 83〜88%（50倍以上は77%）／単勝100倍以上は全体で49%
+# → 期待度は「割安さ」と「単勝オッズの帯」の両方で決める。割安さ1.15未満は5まで・予算2,000円まで。単勝100倍以上は軸にしない。
+def ana_level(ratio, odds, p_model=None, flag_score=0.0):
+    """穴◎の（期待度1〜10, 予算, 一言）。ratio＝モデル確率÷市場確率、odds＝単勝、p_model＝勝つ確率（0〜1）、flag_score＝web_hypo_flags の合計（同点のときだけ使う）"""
+    if ratio >= 1.30:
+        lv = 10 if (ratio >= 1.50 and 15 <= odds < 50) else 9 if 15 <= odds < 50 else 8 if odds < 15 else 5
+    elif ratio >= 1.15:
+        lv = 7 if odds < 50 else 5
+    elif ratio >= 1.00:
+        lv = 5 if odds < 50 else 4
+    elif ratio >= 0.95:
+        lv = 4
+    elif ratio >= 0.90:
+        lv = 3
+    elif ratio >= 0.80:
+        lv = 2
+    else:
+        lv = 1
+    if p_model is not None and p_model < .02:
+        lv = max(1, lv - 1)
+    if lv == 5 and flag_score >= .10 and ratio >= 1.05 and odds < 50:      # 目印が買い側に2つ分以上＋割安さ1.05以上なら6（予算は3,000円）
+        lv = 6
+    bud = {10: 5000, 9: 5000, 8: 5000, 7: 4000, 6: 3000, 5: 2000, 4: 2000, 3: 1000, 2: 1000, 1: 1000}[lv]
+    note = ("本命級の穴です（10年の検証で、この帯は単勝が100%を超えています）。" if lv >= 8 else
+            "人気よりは来そうと出ています。本命級の穴（8以上）ではありません。" if lv >= 6 else
+            "期待度5は「人気どおりで、得も損もない線」です。金額は小さくしています。" if lv == 5 else
+            "今回は参考です（狙える穴が少ないレース）。金額を小さくしています。")
+    return lv, bud, note
+
+
+def ana_candidates(horses, exclude=()):
+    """穴◎の候補（6番人気以下・勝つ確率2%以上・単勝100倍未満）を割安さの高い順に。horses は marks_of が返す形（pop・odds・p_model・p_market 入り）"""
+    c = [h for h in horses if h["uma"] not in exclude and h.get("pop", 0) >= 6 and h["p_model"] >= .02 and (h.get("odds") or 999) < 100]
+    return sorted(c, key=lambda h: -h["p_model"] / h["p_market"])
+

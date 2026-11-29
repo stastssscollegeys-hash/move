@@ -102,11 +102,13 @@ def grade(date, R):
         m = re.search(r"印: (.*)", b); marks = re.findall(r"([◎○▲△穴])(\d+)", m.group(1)) if m else []
         rank = {h["uma"]: h["rank"] for h in r["rows"]}
         pay = r.get("pay", {}); ret = 0; stake = 0; hits = []
-        for t, combo, amt in re.findall(r"^\s+(単勝|馬連|ワイド|3連複)\s+([\d-]+)\s+([\d,]+)円", b, re.M):
+        # 2026-11-29: 複勝・馬単・3連単も採点する（以前は単勝・馬連・ワイド・3連複だけで、複勝一点型のレースが「0→0円」になっていた）
+        for t, combo, amt in re.findall(r"^\s+(単勝|複勝|馬連|馬単|ワイド|3連複|3連単)\s+([\d-]+)\s+([\d,]+)円", b, re.M):
             a = int(amt.replace(",", "")); stake += a
-            cs = "-".join(sorted(combo.split("-"), key=int))
+            norm = (lambda c: "-".join(str(int(x)) for x in c.split("-"))) if t in ("馬単", "3連単") else (lambda c: "-".join(sorted(c.split("-"), key=int)))
+            cs = norm(combo)
             for p in pay.get(t, []):
-                if "-".join(sorted(p["comb"].split("-"), key=int)) == cs:
+                if norm(str(p["comb"])) == cs:
                     ret += p["yen"] * a // 100; hits.append(f"{t}{combo}")
         hm = marks[0] if marks else None
         rows.append(dict(key=key, R=r["R"], venue=r["venue"], honmei=f"◎{CIRC[int(hm[1])-1]}{rank.get(int(hm[1]),'?')}着" if hm else "-",

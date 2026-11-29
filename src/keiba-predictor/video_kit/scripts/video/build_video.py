@@ -318,7 +318,17 @@ def main():
             if d and abs(float(d) - sc["_sec"]) < 0.2:
                 clips.append(out); print(f"   既存 {out.name}"); continue
         fo = sc.get("focus")      # 2026-11-09: 説明している場所へ寄る／引く {"x":0〜1,"y":0〜1,"z":倍率} ＋ zoom=in/out
-        if fo:
+        cam = sc.get("cam")       # 2026-11-26: 前の場面の終わりの位置から続けて動かす {"from":[cx,cy,z],"to":[cx,cy,z],"ramp":秒}
+        #   focus は場面ごとに全体（1倍）へ戻ってから寄るので、同じ画像の場面が続くと「寄って戻って」がちらつく（ユーザー指摘）。
+        #   cam は戻らない。cx・cy は見える範囲の中心（0〜1）。動きは ramp 秒かけて、ゆっくり始まりゆっくり止まる。from＝to なら止めたまま
+        if cam:
+            (x0, y0, z0), (x1, y1, z1) = cam["from"], cam["to"]
+            rn = max(1, min(n, int(float(cam.get("ramp", 2.5)) * FPS)))
+            e = f"(min(on/{rn},1)*min(on/{rn},1)*(3-2*min(on/{rn},1)))"
+            zexpr = f"{z0}+({z1}-{z0})*{e}"
+            xy = (f"x='max(0,min(iw-iw/zoom,({x0}+({x1}-{x0})*{e})*iw-iw/zoom/2))':"
+                  f"y='max(0,min(ih-ih/zoom,({y0}+({y1}-{y0})*{e})*ih-ih/zoom/2))'")
+        elif fo:
             zt = fo.get("z", 1.6)
             zexpr = f"1+({zt}-1)*min(on/{n * 0.7:.0f},1)" if sc["zoom"] != "out" else f"{zt}-({zt}-1)*min(on/{n * 0.7:.0f},1)"
             xy = f"x='max(0,min(iw-iw/zoom,{fo['x']}*iw-iw/zoom/2))':y='max(0,min(ih-ih/zoom,{fo['y']}*ih-ih/zoom/2))'"

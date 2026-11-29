@@ -97,6 +97,8 @@ def load():
     rows = []
     for f in sorted(SRC.glob("results_*.json")):
         rows += [r for r in json.loads(f.read_text(encoding="utf-8")) if not str(r.get("距離") or "").startswith("障")]
+    for f in sorted((SRC.parent / "history_web").glob("results_web_*.json")):      # 2026-11-29: JRA-VAN終了後（11/7〜）のWebの成績も足す（配当は入らない）
+        rows += [r for r in json.loads(f.read_text(encoding="utf-8")) if not str(r.get("距離") or "").startswith("障")]
     pay = {}
     for f in sorted(SRC.glob("payouts_*.json")):
         pay.update(json.loads(f.read_text(encoding="utf-8")))

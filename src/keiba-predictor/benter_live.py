@@ -137,6 +137,8 @@ def score(cache_races, snap, wh, res_rows, date, exp3, names_of=None):
         tan, nm, d = snap.get((c["key"][1], c["key"][2]), ({}, {}, None))
         X, done, ins, frs = refresh(c["Xf"], c["aux"], c["key"], c["uma"], wh, c["sf"], bias)
         X = apply_bias(X, c.get("waku") or [None] * len(c["uma"]), done, ins, frs)
+        if X.shape[1] != len(m.names):                 # 2026-11-29: 木は学習時の95個の特徴で作ってある。あとから足した特徴（目印18個など）は名前で外して渡す
+            X = X[:, [E.IX[nm_] for nm_ in m.names]]   # （以前はここで列の数が合わず、Web版の B1 が止まっていた）
         s_all = m.score_res(X)
         keep = [i for i, u in enumerate(c["uma"]) if tan.get(u) and tan[u] < 900]
         if len(keep) < 5 or d is None:
