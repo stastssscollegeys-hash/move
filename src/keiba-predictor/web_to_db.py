@@ -7,7 +7,7 @@ import argparse, json, sys
 sys.stdout.reconfigure(encoding="utf-8")
 import ev_engine as E
 import web_live as W
-from course_profile import style_of
+from course_profile import style_db
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--date", required=True); a = ap.parse_args()
@@ -35,8 +35,8 @@ def main():
                 "条件": cond, "コース情報": f'{r["dist"]} / 天候 :  / {r["dist"][0]} : {r["baba"]}', "枠": h["waku"], "馬番": h["uma"], "馬名": name, "horse_id": hid.get(key) or "web:" + key,
                 "性齢": sexage, "前3F_レース": round(sum(lap[:3]), 1) if len(lap) >= 3 else None, "後3F_レース": round(sum(lap[-3:]), 1) if len(lap) >= 3 else None, "ラップ": lap,
                 "斤量_kg": float(h["kin"]) if h["kin"].replace(".", "").isdigit() else float((hp[0].get("kin") or 0.0) if hp else 0.0), "騎手": jkey, "タイム": h["time"], "着差": h["margin"] if h["margin"] != "-" else "", "コーナー通過": corner,
-                "後3F": l3.get(h["uma"]), "単勝オッズ": h["odds"] or 0.0, "人気": h.get("pop") or 0, "馬体重": wt, "厩舎": W.nfkc(h["trainer"]), "着順": str(h["rank"]), "着順int": h["rank"],
-                "後3F順位": l3rank.get(h["uma"]), "脚質": style_of(corner, n), "頭数": n, "父": (hp[0].get("sire") or "") if hp else "", "母父": (hp[0].get("damsire") or "") if hp else "", "_web": True})   # 血統は web_live が版に残したもの（2026-11-29〜）。無ければ db_maintain.py が埋める
+                "後3F": l3.get(h["uma"]), "単勝オッズ": h["odds"] or 0.0, "人気": h.get("pop") or 0, "馬体重": wt, "厩舎": W.trainer_key(h["trainer"]), "着順": str(h["rank"]), "着順int": h["rank"],
+                "後3F順位": l3rank.get(h["uma"]), "脚質": style_db(corner, n), "頭数": n, "父": (hp[0].get("sire") or "") if hp else "", "母父": (hp[0].get("damsire") or "") if hp else "", "_web": True})   # 血統は web_live が版に残したもの（2026-11-29〜）。無ければ db_maintain.py が埋める
     d = E.DB / "history_web"; d.mkdir(exist_ok=True)
     (d / f"results_web_{a.date}.json").write_text(json.dumps(rows, ensure_ascii=False), encoding="utf-8")
     print(len(rows), "行を追記 →", d / f"results_web_{a.date}.json", "| 騎手が合わない:", sorted(unm)[:10])

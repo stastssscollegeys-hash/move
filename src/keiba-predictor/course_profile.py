@@ -65,6 +65,18 @@ def grade_of(cond):
     return "G1" if c.startswith("G1") else "G2" if c.startswith("G2") else "G3" if c.startswith("G3") else None
 
 
+def style_db(corner, n):
+    """蓄積DBの「脚質」の項目に書く値（JRA-VAN 時代の target_import.style_of と同じ規則）。
+    最初のコーナーで2番手以内＝逃げ／頭数の35%以内＝先行／65%以内＝差し／それより後ろ＝追込。
+    2026-12-01: Web 時代の成績（web_to_db・web_backfill_nk）が付け直し版 style_of を書いていて、前で運ぶ馬の割合が 34.8%→40.3% にずれていた。
+    確率エンジン（ev_engine）は「脚質」の項目をそのまま読むので、時代で規則をそろえる。カードや集計の表示は、これまでどおり style_of を使う"""
+    ps = [int(x) for x in re.findall(r"\d+", str(corner or ""))]
+    if not ps or not n:
+        return ""
+    e = ps[0]
+    return "逃げ" if e <= 2 else "先行" if e <= max(2.0, n * 0.35) else "差し" if e <= n * 0.65 else "追込"
+
+
 def style_of(corner, n):
     """コーナー通過順から脚質を付け直す。元データの「脚質」は最初のコーナー2番手以内を全部「逃げ」にしていて
     1レースに逃げが2〜3頭いる（2025年: 2頭のレースが7割）。ここでは

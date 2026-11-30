@@ -116,6 +116,13 @@ def hist_maps():
     return hid, jk
 
 
+def trainer_key(name):
+    """厩舎名を蓄積DBの表記にそろえる（JRA-VAN 時代は4文字で切った形: 大久保龍志→大久保龍）。外国の厩舎（英字・「.」入り）はそのまま。
+    2026-12-01: 5文字以上の厩舎が過去の成績と合わず、「厩舎が市場評価より勝つ度合い」「騎手×厩舎」が引けていなかった（11/29 は316頭中17頭）"""
+    n = nfkc(name)
+    return n if (len(n) <= 4 or re.search(r"[A-Za-z\.&]", n)) else n[:4]
+
+
 def jockey_key(name, known):
     """Yahoo の騎手名（例: 横山 武史 / C.ルメール / 佐々木 大輔）→ DB の表記（4文字に切った形・外国人は姓の頭）"""
     n = nfkc(name)
@@ -158,7 +165,9 @@ def class_of(title, cond):
     nm = re.sub(r"\s*(GIII|GII|GI|J・GIII|L)$", "", title).strip()
     if grade:
         return f"{grade} オープン {nm}", nm
-    if c in ("2勝クラス", "3勝クラス", "オープン") and not re.search(r"^サラ系|^\d", title):
+    if g and g.group(1) == "L":                    # 2026-12-01: リステッドは JRA-VAN 時代と同じ「(L) オープン 名前」（旧: 特別 オープン）
+        return f"(L) オープン {nm}", nm
+    if c in ("1勝クラス", "2勝クラス", "3勝クラス", "オープン") and not re.search(r"^サラ系|^\d", title):      # 2026-12-01: 1勝クラスの特別も名前を残す（旧: 名前が空になり「このレース」の傾向が引けなかった）
         return f"特別 {c} {nm}", nm
     return c, ""
 
@@ -195,7 +204,7 @@ def build_rows(date, prefixes, hid, known_jk):
                     "horse_id": hid.get(nm) or "web:" + nm, "性齢": h["sexage"], "前3F_レース": None, "後3F_レース": None, "ラップ": [],
                     "斤量_kg": h["kin"], "騎手": jkey, "タイム": "", "着差": "", "コーナー通過": "", "後3F": None,
                     "単勝オッズ": od.get(h["uma"], 0.0), "人気": 0, "馬体重": "" if h["weight"].startswith("-") else h["weight"].split("(")[0], "体重表示": "" if h["weight"].startswith("-") else h["weight"],
-                    "厩舎": nfkc(h["trainer"]), "着順": "", "着順int": None, "後3F順位": None, "脚質": "", "頭数": n,
+                    "厩舎": trainer_key(h["trainer"]), "着順": "", "着順int": None, "後3F順位": None, "脚質": "", "頭数": n,
                     "父": h["sire"], "母父": h["damsire"], "_live": True, "_web": True})
     return rows, meta, unmatched
 

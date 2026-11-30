@@ -17,7 +17,7 @@ from bs4 import BeautifulSoup
 
 import ev_engine as E
 import web_live as W
-from course_profile import style_of
+from course_profile import style_db
 
 UA = {"User-Agent": "Mozilla/5.0"}
 
@@ -125,8 +125,8 @@ def main():
                             "horse_id": h["hid"] or hid.get(h["name"]) or "web:" + h["name"], "性齢": h["sexage"],
                             "前3F_レース": round(sum(lap[:3]), 1) if len(lap) >= 3 else None, "後3F_レース": round(sum(lap[-3:]), 1) if len(lap) >= 3 else None, "ラップ": lap,
                             "斤量_kg": h["kin"], "騎手": jkey, "タイム": h["time"], "着差": h["margin"], "コーナー通過": h["corner"], "後3F": h["l3"], "単勝オッズ": h["odds"],
-                            "人気": h["pop"], "馬体重": h["weight"], "厩舎": W.nfkc(h["trainer"]), "着順": str(h["rank"]), "着順int": h["rank"], "後3F順位": l3rank.get(h["uma"]),
-                            "脚質": style_of(h["corner"], n), "頭数": n, "父": "", "母父": "", "_web": True, "_src": "nk"})
+                            "人気": h["pop"], "馬体重": h["weight"], "厩舎": W.trainer_key(h["trainer"]), "着順": str(h["rank"]), "着順int": h["rank"], "後3F順位": l3rank.get(h["uma"]),
+                            "脚質": style_db(h["corner"], n), "頭数": n, "父": "", "母父": "", "_web": True, "_src": "nk"})
             top = [h["uma"] for h in sorted(r["rows"], key=lambda x: x["rank"])[:3]]
             print(f"{venue}{R} {r['title']} {dist} {r['baba']} {cond} {top} {n}頭", flush=True)
     if not out:

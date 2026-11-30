@@ -140,6 +140,28 @@ def audit():
     print(f"点検: Webの成績 {len(web):,}行・{len(ds)}日（{ds[0]}〜{ds[-1]}）／JRA-VAN の成績は {last_jv} まで")
     print(f"  7日より空いた所 {gaps or 'なし'} ／ 重複 {dup} ／ 仮のID（web:馬名） {sum(1 for r in web if str(r.get('horse_id')).startswith('web:'))}行 ／ 別サイトから取り直していない日 {sorted({str(r['date']) for r in web if r.get('_src') != 'nk'}) or 'なし'}")
     print("  欠け: " + " ／ ".join(f"{k} {miss(k)}" for k in ("父", "母父", "天候", "斤量_kg", "後3F", "コーナー通過", "ラップ", "馬体重", "単勝オッズ")))
+    # 2026-12-01 追加: JRA-VAN 時代と表記・規則がそろっているか（そろっていないと、確率エンジンが過去の成績を引けない）
+    from course_profile import style_db
+    from racekey_norm import racekey
+    old = []
+    for f in sorted((DB / "history_target").glob("results_*.json"))[-3:]:
+        old += jload(f)
+    oj, ot, osr = {r.get("騎手") for r in old}, {r.get("厩舎") for r in old}, {r.get("父") for r in old}
+    okey = set()
+    for f in sorted((DB / "history_target").glob("results_*.json")):
+        okey |= {racekey(r.get("レース名")) for r in jload(f) if r.get("馬番") == 1}
+    sty = sum(1 for r in web if style_db(r.get("コーナー通過"), r.get("頭数")) != (r.get("脚質") or ""))
+    fr = lambda rows: sum(1 for r in rows if r.get("脚質") in ("逃げ", "先行")) / max(1, sum(1 for r in rows if r.get("脚質")))
+    nk = collections.Counter(racekey(r.get("レース名")) for r in web if r.get("馬番") == 1)
+    nomatch = [k for k in nk if k and k not in okey]
+    cnt = lambda k, known: collections.Counter(r.get(k) for r in web if r.get(k) and r.get(k) not in known)
+    tj, tt, ts = cnt("騎手", oj), cnt("厩舎", ot), cnt("父", osr)
+    long_t = sorted({r["厩舎"] for r in web if len(r.get("厩舎") or "") > 4 and not re.search(r"[A-Za-z\.&]", r["厩舎"])})
+    print(f"  時代のそろい: 脚質の規則が違う行 {sty}（0が正しい）／前で運ぶ馬の割合 Web {fr(web):.1%}・JRA-VAN {fr(old):.1%}（差が3ポイント以内が目安）")
+    print(f"    レース名（特別・重賞）{len([k for k in nk if k])}種類のうち過去に無い {len(nomatch)}: {nomatch[:12]}")
+    print(f"    過去3年に無い名前: 騎手 {len(tj)}人{sum(tj.values())}行 {[k for k, _ in tj.most_common(6)]} ／ 厩舎 {len(tt)}・{sum(tt.values())}行 {[k for k, _ in tt.most_common(6)]} ／ 父 {len(ts)}・{sum(ts.values())}行")
+    if long_t:
+        print("    🔴 5文字以上の厩舎名が残っている（web_live.trainer_key を通っていない）:", long_t[:10])
     sat = [d for d in dd if d.weekday() == 5 and d + datetime.timedelta(days=1) not in dd]
     sun = [d for d in dd[1:] if d.weekday() == 6 and d - datetime.timedelta(days=1) not in dd]
     if sat or sun:

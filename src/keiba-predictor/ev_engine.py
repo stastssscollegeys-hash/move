@@ -279,9 +279,7 @@ def build(extra_rows=None):
 
     GENERIC = re.compile(r"新馬|未勝利|\d勝クラス|\d+万|歳以上|歳|オープン$|^$")
 
-    def racekey(name):
-        n = re.sub(r"第\d+回|\(.*?\)|（.*?）|\s", "", str(name or ""))
-        return None if (not n or GENERIC.search(n)) else n
+    from racekey_norm import racekey      # 2026-12-01: 表記ゆれ（ステークス／S・冠の有無・全角半角）をそろえる。旧: 回数とかっこを落とすだけ → Web 時代の名前の半分が過去と合わなかった
 
     def tend_keys(h, venue, sf, mt, baba, cls_now, fr_, has_, kdiff, hk0):
         sa = str(h.get("性齢") or "")
