@@ -97,6 +97,7 @@ def table(rows, keyf, order=None, minn=0, sort=None, top=None):
         if k is not None: a[k].add(r)
     ks = [k for k in (order or a) if k in a and a[k].n >= minn]
     if sort == "top3": ks.sort(key=lambda k: -a[k].p / a[k].n)
+    if sort == "win": ks.sort(key=lambda k: -a[k].w / a[k].n)
     if sort == "n": ks.sort(key=lambda k: -a[k].n)
     if top: ks = ks[:top]
     return [(k, a[k]) for k in ks]

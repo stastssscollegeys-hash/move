@@ -7,11 +7,12 @@ course_feature.py（コース特集）の種牡馬版。1頭の種牡馬の産�
   ①芝とダート  ②年ごと  ③距離  ④競馬場  ⑤クラス  ⑥年齢・性  ⑦馬場状態  ⑧4コーナーの位置  ⑨馬体重  ⑩人気ごと（単勝回収）
   ⑪母の父  ⑫同じ条件のほかの種牡馬との順位  ⑬重賞・オープンの成績  ⑭産駒の賞金上位（勝ち数）  ⑮指定した馬の全成績
 ⚠ 4コーナーの位置は結果の値。JRAのレースだけ（地方・海外は入らない）。単勝回収率は件数が少ないと偶然が大きい（n を必ず併記）。
-出力: 競馬予想レポート/種牡馬特集/{種牡馬}.md と .json
+⑯ 総合（芝とダートをまたぐ: 条件ごとの勝率順・重賞の勝ち・G1・主な子・いま走っている子）
+出力: 競馬予想レポート/種牡馬特集/{種牡馬}.md と .json（--surf 芝 のときは {種牡馬}_芝.md と .json）
 使い方: python sire_feature.py --sire キズナ [--surf ダ] [--venue 中京 --dist 1800] [--horses 馬名1,馬名2,…]
 """
 from __future__ import annotations
-import argparse, collections, json, sys
+import argparse, collections, json, re, sys
 from pathlib import Path
 from course_feature import load, Agg, table, c4band, C4, bwband, BW, cls_of, BASE
 
@@ -45,6 +46,7 @@ PB = ["1番人気", "2〜3番人気", "4〜5番人気", "6〜9番人気", "10番
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--sire", required=True); ap.add_argument("--surf", default="ダ")
     ap.add_argument("--venue", default="中京"); ap.add_argument("--dist", type=int, default=1800); ap.add_argument("--horses", default="")
+    ap.add_argument("--recent", default="20250101", help="「いま走っている子」と数える最後の出走日の下限")
     a = ap.parse_args()
     rows, races = load()
     S, SIRE = a.surf, a.sire
@@ -140,9 +142,69 @@ def main():
                 J["horses"][nm].append(dict(date=r["date"], race=r["レース名"] or cls_of(r.get("条件")), venue=r["競馬場"], dist=r["距離"], going=r.get("馬場状態"), pos=r["着順int"], pop=int(r["人気"]), n=r["n"], pas=r.get("コーナー通過"), bw=r.get("馬体重")))
             L.append("")
 
+    # ⑯ 総合（芝・ダートをまたぐ・2026-12-02 追加: 1本の学習用の特集にするため）
+    def grade(r):
+        m = re.match(r"(G[123])\b", str(r.get("条件") or "")); return m.group(1) if m else None
+    sd = lambda r: {"芝": "芝", "ダ": "ダート"}.get(r["surf"])
+    sec("⑯a 芝・ダート×距離（勝率順）", "all_dist", rows, lambda r: sd(r) and f"{sd(r)} {dband(r)}", minn=100, sort="win")
+    sec("⑯b 芝・ダート×競馬場（勝率順・150走以上）", "all_venue", rows, lambda r: sd(r) and f"{r['競馬場']} {sd(r)}", minn=150, sort="win")
+    sec("⑯c コースごと（勝率順・60走以上・上位15）", "all_course", rows, lambda r: sd(r) and f"{r['競馬場']}{sd(r)}{r['m']}m", minn=60, sort="win", top=15)
+    sec("⑯c2 コースごと（3着内率順・60走以上・上位15）", "all_course_top3", rows, lambda r: sd(r) and f"{r['競馬場']}{sd(r)}{r['m']}m", minn=60, sort="top3", top=15)
+    sec("⑯d 重賞の格ごと", "grade", [r for r in rows if grade(r)], lambda r: f"{sd(r)} {grade(r)}", minn=1)
+    sec("⑯e クラス（芝・ダート合計）", "all_cls", rows, lambda r: cls_of(r.get("条件")), order=CLS)
+    sec("⑯f 年齢（芝・ダート合計）", "all_age", rows, age, order=["2歳", "3歳", "4歳", "5歳", "6歳以上"])
+    sec("⑯g 性（芝・ダート合計）", "all_sex", rows, sex, order=["牡馬", "牝馬", "せん馬"])
+    sec("⑯h 4コーナーの位置（芝・ダート合計・結果の値）", "all_c4", rows, c4band, order=C4)
+    sec("⑯i 馬体重（芝・ダート合計）", "all_bw", rows, bwband, order=BW)
+    sec("⑯j 年ごと（芝・ダート合計）", "all_year", rows, lambda r: r["date"][:4], order=[str(y) for y in range(2016, 2027)])
+    sec("⑯j2 馬場状態（ダート）", "going_dirt", [r for r in rows if r["surf"] == "ダ"], lambda r: r.get("馬場状態") or None, order=["良", "稍重", "重", "不良"])
+    sec("⑯j3 馬場状態（芝）", "going_turf", [r for r in rows if r["surf"] == "芝"], lambda r: r.get("馬場状態") or None, order=["良", "稍重", "重", "不良"])
+    sec("⑯p 芝の距離（mごと・100走以上）", "turf_m", [r for r in rows if r["surf"] == "芝"], lambda r: f"{r['m']}m", minn=100, sort="win")
+    kon = lambda r: "根幹距離（1200・1600・2000・2400m）" if r["m"] in (1200, 1600, 2000, 2400) else "非根幹距離（1400・1800・2200・2500mなど）"
+    sec("⑯p2 芝の根幹距離と非根幹距離（1400m以上）", "turf_kon", [r for r in rows if r["surf"] == "芝" and r["m"] >= 1400], kon, minn=1)
+    sec("⑯p3 芝の根幹距離と非根幹距離（重賞）", "turf_kon_g", [r for r in rows if r["surf"] == "芝" and grade(r)], kon, minn=1)
+    gw = sorted([r for r in mine if grade(r) and r["着順int"] == 1], key=lambda r: r["date"])
+    L.append(f"## ⑯k 重賞の勝ち（中央だけ・{len(gw)}勝）"); J["graded_wins"] = []
+    for r in gw:
+        L.append(f"- {r['date']} {grade(r)} {r['レース名']}（{r['競馬場']}{r['距離']}）{r['馬名']} {r['人気']}番人気")
+        J["graded_wins"].append(dict(date=r["date"], grade=grade(r), race=r["レース名"], venue=r["競馬場"], dist=r["距離"], horse=r["馬名"], pop=int(r["人気"])))
+    L.append("")
+    g1 = sorted([r for r in mine if grade(r) == "G1" and r["着順int"] <= 3], key=lambda r: r["date"])
+    L.append(f"## ⑯l G1で3着以内（中央だけ・{len(g1)}回／G1出走 {sum(1 for r in mine if grade(r) == 'G1')}回）"); J["g1_top3"] = []
+    for r in g1:
+        L.append(f"- {r['date']} {r['レース名']}（{r['競馬場']}{r['距離']}）{r['馬名']} {r['着順int']}着 {r['人気']}番人気")
+        J["g1_top3"].append(dict(date=r["date"], race=r["レース名"], venue=r["競馬場"], dist=r["距離"], horse=r["馬名"], pos=r["着順int"], pop=int(r["人気"])))
+    L.append("")
+    cnt = collections.Counter(r["レース名"] for r in gw)
+    L.append("## ⑯m 重賞ごとの勝ち数（2勝以上）: " + "、".join(f"{k} {v}勝" for k, v in cnt.most_common() if v >= 2)); L.append("")
+    J["graded_by_race"] = dict(cnt.most_common())
+    gd = collections.Counter(f"{sd(r)} {dband(r)}" for r in gw); gv = collections.Counter(r["競馬場"] for r in gw)
+    L.append("## ⑯m2 重賞の勝ちの内訳: 距離 " + "、".join(f"{k} {v}勝" for k, v in gd.most_common()) + "／競馬場 " + "、".join(f"{k} {v}勝" for k, v in gv.most_common())); L.append("")
+    J["graded_by_dist"] = dict(gd.most_common()); J["graded_by_venue"] = dict(gv.most_common())
+    ba = collections.defaultdict(list)
+    for r in mine: ba[r["馬名"]].append(r)
+    def card(nm, rs):
+        rs = sorted(rs, key=lambda r: r["date"]); gs = [r for r in rs if grade(r)]
+        return dict(horse=nm, sexage=rs[-1].get("性齢"), bms=rs[-1].get("母父"), stable=rs[-1].get("厩舎"), n=len(rs), wins=sum(r["着順int"] == 1 for r in rs), top3=sum(r["着順int"] <= 3 for r in rs),
+                    turf=sum(r["surf"] == "芝" for r in rs), dirt=sum(r["surf"] == "ダ" for r in rs), last=rs[-1]["date"],
+                    g_wins=[f"{r['date'][:4]}年 {r['レース名']}（{grade(r)}）" for r in gs if r["着順int"] == 1],
+                    g1_place=[f"{r['date'][:4]}年 {r['レース名']} {r['着順int']}着" for r in gs if grade(r) == "G1" and 2 <= r["着順int"] <= 3],
+                    g_place=sum(1 for r in gs if 2 <= r["着順int"] <= 3))
+    cards = [card(nm, rs) for nm, rs in ba.items()]
+    key = lambda c: (-sum(3 if "G1" in g else 2 if "G2" in g else 1 for g in c["g_wins"]) - 0.5 * len(c["g1_place"]) - 0.1 * c["g_place"], -c["wins"])
+    for title, k, cs in (("⑯n 主な子（重賞の実績順・全期間）", "stars_all", sorted(cards, key=key)[:30]), (f"⑯o いま走っている主な子（最後の出走が{a.recent}以降・重賞の実績順）", "stars_now", sorted([c for c in cards if c["last"] >= a.recent], key=key)[:30])):
+        L.append(f"## {title}"); J[k] = cs
+        for c in cs:
+            L.append(f"- {c['horse']}（{c['sexage']}・母の父 {c['bms']}・{c['n']}走{c['wins']}勝・芝{c['turf']}走 ダート{c['dirt']}走・最後 {c['last']}）重賞勝ち: {'、'.join(c['g_wins']) or 'なし'}／G1の2・3着: {'、'.join(c['g1_place']) or 'なし'}／重賞2・3着 {c['g_place']}回")
+        L.append("")
+    J["meta"] = dict(first=min(r["date"] for r in mine), last=max(r["date"] for r in mine), horses=len(set(r.get("horse_id") or r["馬名"] for r in mine)), runs=len(mine),
+                     wins=sum(r["着順int"] == 1 for r in mine), winners=len(set(r["馬名"] for r in mine if r["着順int"] == 1)), graded_wins=len(gw), g1_wins=sum(1 for r in gw if grade(r) == "G1"), graded_winners=len(set(r["馬名"] for r in gw)))
+    L.append(f"## 全体: {J['meta']}"); L.append("")
+
     OUT.mkdir(exist_ok=True)
-    (OUT / f"{SIRE}.md").write_text("\n".join(L), encoding="utf-8")
-    (OUT / f"{SIRE}.json").write_text(json.dumps(J, ensure_ascii=False, indent=1), encoding="utf-8")
+    tag = "" if S == "ダ" else "_芝"
+    (OUT / f"{SIRE}{tag}.md").write_text("\n".join(L), encoding="utf-8")
+    (OUT / f"{SIRE}{tag}.json").write_text(json.dumps(J, ensure_ascii=False, indent=1), encoding="utf-8")
     print("\n".join(L))
 
 
