@@ -4,7 +4,9 @@ add_bgm_se.py — 完成したショート動画（ナレーション＋字幕�
 ================================================================================
 入力: shorts/{tag}_short.mp4（build_short.py の出力）＋ shorts/script_{tag}.json ＋ shorts/audio/{tag}_NN.wav
 出力: shorts/{tag}_short.mp4 を BGM・SE入りで置き換える。元の版は shorts/_tmp/{tag}_voice.mp4 に残す。
-効果音: 外部素材は使わず ffmpeg で合成する（場面切り替え=シュッ／データ表示=チャイム／最後=ポン）。
+効果音: 2026-12-04 から効果音ラボの素材（KVC_SE_LAB_DIR・既定 デスクトップ/効果音素材（動画用）・se-asset-setup-ss で落とす）を
+        台本の中身で当てる（冒頭ゲート→馬・画像替わりシュッ・データ・赤字・聞き役の質問/驚き/感心・最後キラッ）。
+        旧の合成音（シュッ／チャイム／ポン）は --se-synth。素材フォルダが無いときも合成音。
 BGM: assets/bgm（KVC_BGM_DIR） の曲を指定（声の邪魔にならないよう小さく、頭と終わりにフェード）。
 
 使い方: python add_bgm_se.py <shorts/script_xxx.json> "<BGM名>.mp3" [--vol 0.10]
@@ -42,6 +44,65 @@ def make_se(tmp: Path):
     run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i",
          "aevalsrc='0.7*sin(2*PI*(520+300*t)*t)*exp(-9*t)':d=0.5:s=48000", str(pop)])
     return whoosh, ding, pop
+
+
+LAB = {  # 効果音ラボの素材（se-asset-setup-ss で落とす）: 名前 → (ファイル, 使う長さ秒, 音量)。音量 1.0 ≒ -18LUFS
+    "gate":   ("11_競馬（ゲート・馬・レース）/keiba-start1.mp3", 1.6, 0.55),   # 冒頭: ゲートが開く
+    "dash":   ("11_競馬（ゲート・馬・レース）/horse-dash1.mp3", 2.2, 0.30),    # 続けて馬が走り出す
+    "shakin": ("15_ショート定番の演出/shakin1.mp3", 1.0, 0.45),                 # 冒頭の結論（軸候補・本命の名前）
+    "swing":  ("16_シュッ・ドン・衝撃（場面転換）/punch-swing1.mp3", 0.6, 0.50), # 画像が変わる
+    "jajean": ("01_強調・ファンファーレ/jajean1.mp3", 1.6, 0.45),              # 「指数1位は」「本命は」など主役の発表
+    "data":   ("14_ボタン・UI（テロップ出し）/data-display1.mp3", 1.0, 0.45),  # 黄色の数字（データ）
+    "warn":   ("14_ボタン・UI（テロップ出し）/warning1.mp3", 1.0, 0.35),       # 赤字（注意・消し）
+    "q":      ("03_正解・不正解・クイズ/question1.mp3", 1.2, 0.45),            # 聞き役の質問「〜？」
+    "shock":  ("04_ショック・驚き/shock1.mp3", 1.2, 0.45),                     # 聞き役の驚き「えっ」「！？」
+    "uwaa":   ("12_歓声・拍手・お祝い/people-performance-uwaa1.mp3", 1.6, 0.30),  # 聞き役の感心「〜だね！」
+    "end":    ("07_キラキラ・アクセント/shine1.mp3", 1.2, 0.35),                # 最後の場面
+}
+
+
+def lab_events(script, starts, total, lab_dir, tmp):
+    """2026-12-04 採用（聴き比べB）: 台本の中身から効果音ラボの素材を当てる。近すぎる音（0.25秒以内）は後のほうを落とす"""
+    import re
+    cache = {}
+    def f(name):
+        if name not in cache:
+            rel, du, _ = LAB[name]; o = tmp / f"se_lab_{name}.wav"
+            run(["ffmpeg", "-y", "-loglevel", "error", "-t", str(du), "-i", str(lab_dir / rel), "-af",
+                 f"loudnorm=I=-18:TP=-2,afade=t=out:st={max(du - 0.2, 0):.2f}:d=0.2", "-ar", "48000", "-ac", "2", str(o)])
+            cache[name] = o
+        return cache[name]
+    def line_time(sc, st, sec, k):            # 字幕の k 行目が読まれるおよその時刻（文字数の比で割る）
+        ls = [len(re.sub(r"</?[yr]>", "", x)) for x in sc["subtitle"]]
+        return st + sec * sum(ls[:k]) / max(sum(ls), 1)
+    raw = [("gate", 0.0), ("dash", 0.9)]
+    ends = starts[1:] + [total]
+    for i, (sc, st, en) in enumerate(zip(script["scenes"], starts, ends)):
+        sec = en - st; sub = sc["subtitle"]; txt = "".join(re.sub(r"</?[yr]>", "", x) for x in sub)
+        if i > 0 and sc["image"] != script["scenes"][i - 1]["image"]:
+            raw.append(("swing", st - 0.15))
+        if sc.get("speaker") == "fan":                  # 聞き役の一言
+            if re.search(r"えっ|ええ|！？|!\?|うそ|まさか", txt): raw.append(("shock", st + 0.02))
+            elif re.search(r"[！!]", txt):               raw.append(("uwaa", st + 0.05))   # 「〜だね！じゃあ2位は？」も感心のほう
+            elif re.search(r"[？?]", txt):               raw.append(("q", st + 0.05))
+            continue
+        if i == len(script["scenes"]) - 1:
+            raw.append(("end", st + 0.05)); continue
+        y = next((k for k, x in enumerate(sub) if "<y>" in x), None)
+        yd = next((k for k, x in enumerate(sub) if re.search(r"<y>[^<]*\d", x)), None)   # 黄色の中に数字＝データ
+        r = next((k for k, x in enumerate(sub) if "<r>" in x), None)
+        if i == 0:
+            if y is not None: raw.append(("shakin", line_time(sc, st, sec, y)))
+        elif re.search(r"1位|本命|軸候補|◎", txt) and i > 0 and sc["image"] != script["scenes"][i - 1]["image"]:
+            raw.append(("jajean", st + 0.3))
+        else:
+            if yd is not None: raw.append(("data", line_time(sc, st, sec, yd)))
+            if r is not None:  raw.append(("warn", line_time(sc, st, sec, r)))
+    ev, last = [], -9
+    for name, at in sorted(raw, key=lambda x: x[1]):
+        if name != "dash" and at - last < 0.25: continue
+        ev.append((f(name), max(at, 0), LAB[name][2])); last = at if name != "dash" else last
+    return ev
 
 
 def main():
@@ -83,19 +144,28 @@ def main():
         vol = round(10 ** ((float(opt("--bgm-lufs")) - L) / 20), 3)
         print(f"   BGM {L} LUFS → {opt('--bgm-lufs')} LUFS（倍率 {vol}）")
 
-    # SE配置: 場面切り替え(2場面目以降)=シュッ ／ データ場面(tagに「データ」)=開始0.25秒後にチャイム ／ 最終場面=ポン
     ev = []
-    for i, (sc, st) in enumerate(zip(script["scenes"], starts)):
-        if i > 0:
-            ev.append((whoosh, max(st - 0.12, 0), 0.55))
-        if "データ" in " ".join(sc["subtitle"]) or sc["image"].endswith(("_2.png", "_3.png", "_4.png")):
-            ev.append((ding, st + 0.28, 0.5))
-    ev.append((pop, starts[-1] + 0.05, 0.6))
+    lab_dir = Path(__import__("os").environ.get("KVC_SE_LAB_DIR", str(Path.home() / "Desktop" / "効果音素材（動画用）")))
+    if "--se-synth" not in sys.argv and "out_suffix" not in script and (lab_dir / "11_競馬（ゲート・馬・レース）" / "keiba-start1.mp3").exists():
+        # 横の本編（out_suffix あり）は聴き比べていないので旧のまま
+        # 2026-12-04 ユーザーが聴き比べで「B（効果音ラボの素材）にしましょう」→ 既定にした。旧の合成音は --se-synth
+        ev = [(f, at, v / sevol) for f, at, v in lab_events(script, starts, total, lab_dir, tmp)]   # 素材は LAB の音量そのまま（--sevol は掛けない）
+        for f, at, v in ev: print(f"   SE {at:6.2f}s {f.stem.replace('se_lab_', '')}")
+        files = list(dict.fromkeys(f for f, _, _ in ev))
+    else:
+        # 旧: 場面切り替え(2場面目以降)=シュッ ／ データ場面(tagに「データ」)=開始0.25秒後にチャイム ／ 最終場面=ポン
+        for i, (sc, st) in enumerate(zip(script["scenes"], starts)):
+            if i > 0:
+                ev.append((whoosh, max(st - 0.12, 0), 0.55))
+            if "データ" in " ".join(sc["subtitle"]) or sc["image"].endswith(("_2.png", "_3.png", "_4.png")):
+                ev.append((ding, st + 0.28, 0.5))
+        ev.append((pop, starts[-1] + 0.05, 0.6))
+        files = [whoosh, ding, pop]
 
     ins = ["-i", str(voice), "-stream_loop", "-1", "-i", str(bgm)]     # 2026-11-07: BGMが動画より短い（60秒の曲・5分の長尺）ときは繰り返す
-    for f in (whoosh, ding, pop):
+    for f in files:
         ins += ["-i", str(f)]
-    idx = {whoosh: 2, ding: 3, pop: 4}
+    idx = {f: n + 2 for n, f in enumerate(files)}
     fc = [f"[1:a]atrim=0:{total + 1:.2f},asetpts=PTS-STARTPTS,volume={vol},"
           f"afade=t=in:d=1.2,afade=t=out:st={max(total - 2.5, 0):.2f}:d=2.4[bgm]"]
     labels = ["[0:a]", "[bgm]"]

@@ -68,7 +68,7 @@ TTS に渡す文章だけひらがなにする（字幕は漢字のまま）。�
 - ショート: `python scripts/video/build_short.py shorts/script_{tag}.json`（メモリ不足なら `build_short_lowmem.py`）
 - BGM（本編）: `long/make_bgm_sections.py` で章ごとに3曲を切り替え（1.5秒のクロスフェード）→ `long/mix_long.py`
   - 声 -15LUFS・BGM -30LUFS。効果音は「章の切り替え／データ／馬の紹介／注意／ランキング／TOP3／まとめ」で別の音
-- BGM（ショート）: `add_bgm_se.py <script> "<曲>.mp3" --bgm-lufs -26 --sevol 1.6 [--se-ding "file.mp3:開始:長さ"]`
+- BGM（ショート）: `add_bgm_se.py <script> "<曲>.mp3" --bgm-lufs -26 --sevol 1.6 [--se-ding "file.mp3:開始:長さ"]`（2026-12-04〜 効果音は効果音ラボの素材を台本の中身で自動に当てる＝冒頭ゲート→馬・画像替わりシュッ・黄色の数字=データ音・赤字=警告音・聞き役の質問/驚き/感心・最後キラッ。素材は se-asset-setup-ss でデスクトップ「効果音素材（動画用）」へ。旧の合成音は --se-synth。横の本編は旧のまま）
   - 🔴 作り直すときは `shorts/_tmp/{tag}_voice.mp4` を消す（残っていると古い声を使う）。仕上げの音量は本編と同じ -15LUFS 前後に
 - 最後に映像を数か所切り出して目視（字幕・数字・絵の一致）
 

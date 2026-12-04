@@ -62,7 +62,7 @@ description: 【合いの手あり】競馬の重賞動画（本編の横長・�
    - 丸アイコンは、話している方が光って口パクする
 8. **音の仕上げ**
    - 本編: `make_bgm_sections.py` → `mix_long.py`
-   - ショート: `add_bgm_se.py <script.json> "<曲>.mp3" --bgm-lufs -26 --sevol 1.6`
+   - ショート: `add_bgm_se.py <script.json> "<曲>.mp3" --bgm-lufs -26 --sevol 1.6`（2026-12-04〜 効果音は効果音ラボの素材を台本の中身で自動に当てる＝冒頭ゲート→馬・画像替わりシュッ・黄色の数字=データ音・赤字=警告音・聞き役の質問/驚き/感心・最後キラッ。素材は se-asset-setup-ss でデスクトップ「効果音素材（動画用）」へ。旧の合成音は --se-synth。横の本編は旧のまま）
    - BGM は「American Idle - RKVC」。歌入りの曲は使わない
 9. **目視**
    - 数か所を切り出して見る
