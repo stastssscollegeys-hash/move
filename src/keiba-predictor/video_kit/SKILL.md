@@ -103,7 +103,7 @@ description: 競馬の重賞プレビューを、YouTubeの横長の本編動画
          （10分を超える・メモリ不足なら scripts/video/final_mux_split.py seg 0.. → join）
          ショート: python scripts/video/build_short.py <script.json>（落ちたら build_short_lowmem.py）
 ⑦ 音の仕上げ: 本編 templates/long/make_bgm_sections.py（場面で3曲切り替え）→ mix_long.py（声 -15LUFS・BGM -30LUFS・効果音を場面の種類で変える）
-         ショート: python scripts/video/add_bgm_se.py <script.json> "<曲>.mp3" --bgm-lufs -26 --sevol 1.6（2026-12-04〜 効果音は効果音ラボの素材を台本の中身で自動に当てる＝冒頭ゲート→馬・画像替わりシュッ・黄色の数字=データ音・赤字=警告音・聞き役の質問/驚き/感心・最後キラッ。素材は se-asset-setup-ss でデスクトップ「効果音素材（動画用）」へ。旧の合成音は --se-synth。横の本編は旧のまま）
+         ショート: python scripts/video/add_bgm_se.py <script.json> "<曲>.mp3" --bgm-lufs -26 --sevol 1.6（2026-12-04〜 効果音は効果音ラボの素材を台本の中身で自動に当てる＝冒頭ゲート→馬・画像替わりシュッ・黄色の数字=データ音・赤字=警告音・聞き役の質問/驚き/感心・最後キラッ。素材は se-asset-setup-ss でデスクトップ「効果音素材（動画用）」へ。旧の合成音は --se-synth。横の本編も同じ素材＝mix_long.py が章の種類ごとに当てる：章替わりシュッ・データ音・最新情報・馬の紹介シャキーン・注意は警告音・ランキングはルーレット・TOP3ジャジャーン・冒頭ゲート→馬・最後キラッ）
 ⑧ 目視: 映像を数か所切り出して、字幕・数字・絵が合っているか見る
 ⑨ サムネ → YouTube素材 → YouTube下書き（docs/workflow.md §6〜8）
 ```

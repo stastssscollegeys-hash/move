@@ -6,7 +6,7 @@ add_bgm_se.py — 完成したショート動画（ナレーション＋字幕�
 出力: shorts/{tag}_short.mp4 を BGM・SE入りで置き換える。元の版は shorts/_tmp/{tag}_voice.mp4 に残す。
 効果音: 2026-12-04 から効果音ラボの素材（KVC_SE_LAB_DIR・既定 デスクトップ/効果音素材（動画用）・se-asset-setup-ss で落とす）を
         台本の中身で当てる（冒頭ゲート→馬・画像替わりシュッ・データ・赤字・聞き役の質問/驚き/感心・最後キラッ）。
-        旧の合成音（シュッ／チャイム／ポン）は --se-synth。素材フォルダが無いときも合成音。
+        旧の合成音（シュッ／チャイム／ポン）は --se-synth。素材フォルダが無いときも合成音。横の本編も同じ（本編の普段の仕上げは templates/long/mix_long.py）。
 BGM: assets/bgm（KVC_BGM_DIR） の曲を指定（声の邪魔にならないよう小さく、頭と終わりにフェード）。
 
 使い方: python add_bgm_se.py <shorts/script_xxx.json> "<BGM名>.mp3" [--vol 0.10]
@@ -146,8 +146,8 @@ def main():
 
     ev = []
     lab_dir = Path(__import__("os").environ.get("KVC_SE_LAB_DIR", str(Path.home() / "Desktop" / "効果音素材（動画用）")))
-    if "--se-synth" not in sys.argv and "out_suffix" not in script and (lab_dir / "11_競馬（ゲート・馬・レース）" / "keiba-start1.mp3").exists():
-        # 横の本編（out_suffix あり）は聴き比べていないので旧のまま
+    if "--se-synth" not in sys.argv and (lab_dir / "11_競馬（ゲート・馬・レース）" / "keiba-start1.mp3").exists():
+        # 2026-12-04 ユーザー「本編もこの新しい方の効果音で」→ 横の本編（out_suffix あり）も同じ
         # 2026-12-04 ユーザーが聴き比べで「B（効果音ラボの素材）にしましょう」→ 既定にした。旧の合成音は --se-synth
         ev = [(f, at, v / sevol) for f, at, v in lab_events(script, starts, total, lab_dir, tmp)]   # 素材は LAB の音量そのまま（--sevol は掛けない）
         for f, at, v in ev: print(f"   SE {at:6.2f}s {f.stem.replace('se_lab_', '')}")
