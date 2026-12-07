@@ -300,6 +300,7 @@ def main():
     clips = []
     zin = f"min(zoom+0.0004,{c['zmax']})"
     zout = f"if(lte(zoom,1.0),{c['zmax']},max(1.0,zoom-0.0004))"
+    cam_state, cam_img = None, None   # 同じ画像が続くあいだの、寄り引きの現在位置（中心x・中心y・倍率）
     vid_pos, prev_img = 0.0, None   # 2026-11-20 同じ動画が続く場面は、前の場面の続きから再生する（レース展開の3D に掛け合いを重ねる）
     for sc in script["scenes"]:
         src = img_dir / sc["image"]
@@ -313,28 +314,45 @@ def main():
         sc["_vstart"] = round(sc.get("video_start", vid_pos), 2) if is_vid else 0.0
         if is_vid: vid_pos = sc["_vstart"] + sc["_sec"]
         prev_img = sc["image"]
+        fo = sc.get("focus")      # 2026-11-09: 説明している場所へ寄る／引く {"x":0〜1,"y":0〜1,"z":倍率} ＋ zoom=in/out
+        cam = sc.get("cam")       # 2026-11-26: 前の場面の終わりの位置から続けて動かす {"from":[cx,cy,z],"to":[cx,cy,z],"ramp":秒}
+        # 2026-12-07 ユーザー指摘「同じスライドのまま話し手・せりふが替わると、寄り引きが最初の位置にパッと戻ってやり直すのがストレス」
+        #   → 同じ画像が続くあいだは、前の場面の終わりの位置（中心と倍率＝state）から続ける。画像が替わったときだけ最初から。
+        #   in＝続きからじわじわ寄る（zmax で止まる）／none＝その位置で止めたまま／out＝続きからじわじわ引く。
+        #   データへ寄る focus は残す（いまの位置から寄る。次の場面は、寄った位置から全体へなめらかに戻る＝パッと戻らない）
+        zmax = c["zmax"]; same = (not is_vid) and cam_img == sc["image"] and cam_state is not None
+        st = cam_state if same else None
+        def ease(p0, p1, rn):
+            (x0, y0, z0), (x1, y1, z1) = p0, p1
+            e = f"(min(on/{rn},1)*min(on/{rn},1)*(3-2*min(on/{rn},1)))"
+            return (f"{z0}+({z1}-{z0})*{e}",
+                    f"x='max(0,min(iw-iw/zoom,({x0}+({x1}-{x0})*{e})*iw-iw/zoom/2))':"
+                    f"y='max(0,min(ih-ih/zoom,({y0}+({y1}-{y0})*{e})*ih-ih/zoom/2))'")
+        if cam:
+            zexpr, xy = ease(cam["from"], cam["to"], max(1, min(n, int(float(cam.get("ramp", 2.5)) * FPS))))
+            end = tuple(cam["to"])
+        elif fo:
+            zt = fo.get("z", 1.6); tgt = (fo["x"], fo["y"], zt); full = (0.5, 0.5, 1.0); rn = max(1, int(n * 0.7))
+            if sc["zoom"] != "out":
+                zexpr, xy = ease(st or (fo["x"], fo["y"], 1.0), tgt, rn); end = tgt
+            else:
+                zexpr, xy = ease(st if (st and st[2] > zmax + 0.01) else tgt, full, rn); end = full
+        elif st and (st[2] > zmax + 0.01 or abs(st[0] - 0.5) > 0.01 or abs(st[1] - 0.5) > 0.01):   # データに寄った位置から、全体へなめらかに戻る
+            end = (0.5, 0.5, 1.0); zexpr, xy = ease(st, end, max(1, min(n, int(1.5 * FPS))))
+        else:
+            z0 = st[2] if st else (zmax if sc["zoom"] == "out" else 1.0)
+            if sc["zoom"] == "in":
+                zexpr = f"min({z0}+0.0004*on,{zmax})"; z1 = min(z0 + 0.0004 * n, zmax)
+            elif sc["zoom"] == "out":
+                zexpr = f"max({z0}-0.0004*on,1.0)"; z1 = max(z0 - 0.0004 * n, 1.0)
+            else:
+                zexpr = f"{z0}"; z1 = z0
+            xy = "x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'"; end = (0.5, 0.5, round(z1, 5))
+        cam_state, cam_img = (None if is_vid else end), sc["image"]
         if os.environ.get("BV_RESUME") and out.exists():     # 2026-11-07: メモリ不足で止まっても続きから（長さが合うクリップは作り直さない）
             d = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(out)], capture_output=True, text=True).stdout.strip()
             if d and abs(float(d) - sc["_sec"]) < 0.2:
                 clips.append(out); print(f"   既存 {out.name}"); continue
-        fo = sc.get("focus")      # 2026-11-09: 説明している場所へ寄る／引く {"x":0〜1,"y":0〜1,"z":倍率} ＋ zoom=in/out
-        cam = sc.get("cam")       # 2026-11-26: 前の場面の終わりの位置から続けて動かす {"from":[cx,cy,z],"to":[cx,cy,z],"ramp":秒}
-        #   focus は場面ごとに全体（1倍）へ戻ってから寄るので、同じ画像の場面が続くと「寄って戻って」がちらつく（ユーザー指摘）。
-        #   cam は戻らない。cx・cy は見える範囲の中心（0〜1）。動きは ramp 秒かけて、ゆっくり始まりゆっくり止まる。from＝to なら止めたまま
-        if cam:
-            (x0, y0, z0), (x1, y1, z1) = cam["from"], cam["to"]
-            rn = max(1, min(n, int(float(cam.get("ramp", 2.5)) * FPS)))
-            e = f"(min(on/{rn},1)*min(on/{rn},1)*(3-2*min(on/{rn},1)))"
-            zexpr = f"{z0}+({z1}-{z0})*{e}"
-            xy = (f"x='max(0,min(iw-iw/zoom,({x0}+({x1}-{x0})*{e})*iw-iw/zoom/2))':"
-                  f"y='max(0,min(ih-ih/zoom,({y0}+({y1}-{y0})*{e})*ih-ih/zoom/2))'")
-        elif fo:
-            zt = fo.get("z", 1.6)
-            zexpr = f"1+({zt}-1)*min(on/{n * 0.7:.0f},1)" if sc["zoom"] != "out" else f"{zt}-({zt}-1)*min(on/{n * 0.7:.0f},1)"
-            xy = f"x='max(0,min(iw-iw/zoom,{fo['x']}*iw-iw/zoom/2))':y='max(0,min(ih-ih/zoom,{fo['y']}*ih-ih/zoom/2))'"
-        else:
-            zexpr = zin if sc["zoom"] == "in" else zout if sc["zoom"] == "out" else "1"
-            xy = "x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'"
         z = f"zoompan=z='{zexpr}':d={n}:{xy}:s={c['fg_w']}x{c['fg_h']}:fps={FPS}"
         vf = (f"[0:v]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},boxblur=28:2,eq=brightness=-0.16[bg];"
               f"[0:v]scale={c['fg_w']*2}:-1,{z}[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2+({c['y_off']})")
