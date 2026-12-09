@@ -22,7 +22,9 @@ const MODEL = process.env.TTS_MODEL || "gemini-3.8-flash-tts";
 // 2026-11-20 ユーザー指示「主にこっちのAPIを使って」＝.env の GEMINI_API_KEY_MAIN（課金済み）を最初に使う。無ければ今までの順
 // 2026-11-20 ユーザー指示「一番下に追加したキーを使用して」＝.env の最後の行のキーを最初に使う。
 //   名前つき（NAME=値）でも、値だけの行でもよい。キーの文字は画面・記録に出さない（Claude は .env を開かない）
-if (!process.env.GEMINI_API_KEY_MAIN) {
+// 2026-12-09 ユーザー指示「上の5つのAPIキーを使うのはやめて。一番最後に付け足したキーを使う」＝キーのファイルの最後の行のキーだけを使う。
+//   名前つきの GEMINI_API_KEY_MAIN が別にあっても、最後の行を優先する。ほかの鍵（GEMINI_API_KEY〜5）へは移らない
+{
   try {
     const lines = require("fs").readFileSync(require("path").resolve(__dirname, "../../../../../.env"), "utf8")
       .split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith("#"));
@@ -30,9 +32,10 @@ if (!process.env.GEMINI_API_KEY_MAIN) {
     const m = last.match(/^[A-Za-z_][A-Za-z0-9_]*\s*=\s*(.*)$/);
     const v = (m ? m[1] : last).replace(/^["']|["']$/g, "").trim();
     if (/^[A-Za-z0-9._-]{30,120}$/.test(v)) process.env.GEMINI_API_KEY_MAIN = v;
-  } catch { /* 読めなければ今までの順 */ }
+    else delete process.env.GEMINI_API_KEY_MAIN;   // 最後の行がキーの形でなければ、鍵なしで止める（ほかの鍵は使わない）
+  } catch { delete process.env.GEMINI_API_KEY_MAIN; }
 }
-const KEYS = ["GEMINI_API_KEY_MAIN", "GEMINI_API_KEY", "GEMINI_API_KEY2", "GEMINI_API_KEY3", "GEMINI_API_KEY4", "GEMINI_API_KEY5"]
+const KEYS = ["GEMINI_API_KEY_MAIN"]
   .map((k) => process.env[k]).filter(Boolean);
 let ki = 0;
 let last = 0;
@@ -80,7 +83,7 @@ function yomi(text) {
 
 /** text を、sp（{voice, style}）の声で読ませて WAV を返す。extraStyle は読み方に足す一言（まとめ読みの「間をあける」など） */
 async function tts(text, sp, extraStyle = "") {
-  if (!KEYS.length) throw new Error(".env に GEMINI_API_KEY がありません");
+  if (!KEYS.length) throw new Error("キーのファイルの最後の行が、キーの形（英数字30〜120文字）ではありません");
   text = yomi(text);
   const style = [sp.style, extraStyle].filter(Boolean).join("。");
   const content = { type: "text", text };
@@ -102,6 +105,11 @@ async function tts(text, sp, extraStyle = "") {
       return isWav(buf) ? buf : Buffer.concat([wavHeader(buf.length), buf]);
     }
     if (res.status === 402) throw new Error("Gemini API の前払い残高が0です（HTTP 402）");
+    // 2026-12-09: 鍵が無効（401・403）のときも次の鍵へ移る。最初に使うのはキーのファイルの最後の行なので、
+    //   そこに別のサービスのキーが足されると、有効な鍵が残っていても全部止まっていた
+    if ([401, 403].includes(res.status) && ki + 1 < KEYS.length) {
+      ki++; console.log(`  （鍵が無効 HTTP ${res.status} → ${ki + 1}本目の鍵に切り替え）`); attempt = 0; continue;
+    }
     const perDay = res.status === 429 && /per ?day|PerDay|daily/i.test(res.body);
     if (perDay) {
       if (ki + 1 < KEYS.length) { ki++; console.log(`  （1日の上限 → ${ki + 1}本目の鍵に切り替え）`); attempt = 0; continue; }
