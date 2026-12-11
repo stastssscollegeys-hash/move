@@ -13,7 +13,10 @@
 const fs = require("fs"), path = require("path");
 const g = require("./gemini38");
 const arg = (k, d) => { const a = process.argv.find((x) => x.startsWith(`--${k}=`)); return a ? a.split("=")[1] : d; };
-const MAX = +arg("max", 6), CHARS = +arg("chars", 520);
+// 2026-12-11 ユーザー指示「1日100回の上限があるから、なるべくまとまりを大きくして作る」＝既定を 6場面・520字 → 12場面・1000字 に（本編1本 約25回 → 約13回）
+//   声のモデル gemini-3.8-flash-tts は1日100回まで（Tier 1・日本時間17:00に戻る）。作り直しも1回に数える。細かく分けたいときだけ --max=6 --chars=520
+//   同日の追加指示「もっとまとめられない？できるだけまとめる」＝既定を 40場面・2500字 に（本編1本 約5回）。途中で切れる・読み飛ばすときだけ --max / --chars を小さくする
+const MAX = +arg("max", 40), CHARS = +arg("chars", 2500);
 const BYIMG = arg("byimage", "1") !== "0";
 const ONLY = arg("only", "") ? arg("only", "").split(",").map(Number) : null;
 const GAP = "段落と段落のあいだは、かならず2秒ほど間をあけてから次を読む。文章は1文字も変えない";

@@ -110,6 +110,7 @@ async function tts(text, sp, extraStyle = "") {
     if ([401, 403].includes(res.status) && ki + 1 < KEYS.length) {
       ki++; console.log(`  （鍵が無効 HTTP ${res.status} → ${ki + 1}本目の鍵に切り替え）`); attempt = 0; continue;
     }
+    if (process.env.TTS_DEBUG && res.status !== 200) console.log(`  （HTTP ${res.status} の返事: ${String(res.body).replace(/\s+/g, " ").slice(0, 900)}）`);   // 2026-12-11 上限の種類を確かめる用（鍵の文字は返事に入らない）
     const perDay = res.status === 429 && /per ?day|PerDay|daily/i.test(res.body);
     if (perDay) {
       if (ki + 1 < KEYS.length) { ki++; console.log(`  （1日の上限 → ${ki + 1}本目の鍵に切り替え）`); attempt = 0; continue; }
