@@ -59,6 +59,7 @@ description: 【合いの手あり】競馬の重賞動画（本編の横長・�
        - 使うキーはキーのファイルの一番下の1本だけ。上限でもほかのキーには移らない
        - 1日に本編を何本も作る日は、先に回数を見積もる（本編1本 約5回＋作り直しの分）
      - そのあと `python scripts/audio/split_chunks.py` で場面ごとに切る
+     - 🔴 大きなまとまりは切れ目がずれやすい → 解説役のまとまりは続けて `python scripts/audio/realign_chunks.py <script.json> <まとまり番号>` で切り直す（字幕の文と文字起こしの語ごとの時刻を突き合わせる・一致率0.9前後）。そのあと全場面を文字起こしして、頭と終わりが台本どおりか確かめる
    - ショート: `node scripts/tts/gen_short_tts.js <script.json>`（対話なら自動でまとめ読み）
    - 声に渡す文だけ、tts_yomi でひらがなにする
    - 速さは ffmpeg の atempo
