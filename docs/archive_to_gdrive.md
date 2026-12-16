@@ -33,3 +33,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\archive_to_gdrive.ps
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\archive_to_gdrive.ps1 -MaxGB 4  # 手で回す
 ```
 戻すときは、記録の「移した先」のフォルダを「元の場所」へコピーする。
+
+## 初回の結果（2026-12-16）
+- 205フォルダ・約9.5GBを3回（4GB・5GB・0.5GB）に分けて移した。エラー0。Cの空き 10.6GB → 18.5GB
+- 保存先アカウント: Googleドライブ（パソコン版）にログインしている1アカウント（ユーザー了承済み）
+- アップロードが終わったかは `%LOCALAPPDATA%\Google\DriveFS\Logs\drive_fs.txt` の最後の `active_uploads: 0` で確かめる。一時置き場（DriveFS フォルダ）の容量は終わったあとも残るので目安にならない
