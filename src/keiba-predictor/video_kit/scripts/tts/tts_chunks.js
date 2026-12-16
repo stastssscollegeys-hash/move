@@ -19,7 +19,7 @@ const arg = (k, d) => { const a = process.argv.find((x) => x.startsWith(`--${k}=
 const MAX = +arg("max", 40), CHARS = +arg("chars", 2500);
 const BYIMG = arg("byimage", "1") !== "0";
 const ONLY = arg("only", "") ? arg("only", "").split(",").map(Number) : null;
-const GAP = "段落と段落のあいだは、かならず2秒ほど間をあけてから次を読む。文章は1文字も変えない";
+const GAP = "段落と段落のあいだは、かならず2秒ほど間をあけてから次を読む。文章は1文字も変えない。最初から最後まで、同じ人が同じ声の高さ・同じ速さ・同じ声の大きさで読み、途中で声色を変えない";
 
 (async () => {
   const sp = process.argv[2], S = JSON.parse(fs.readFileSync(sp, "utf8"));
@@ -42,8 +42,13 @@ const GAP = "段落と段落のあいだは、かならず2秒ほど間をあけ
     cur.push(s);
   };
   if (dialogue) {
+    // 2026-12-16 ユーザー指摘「アスメシくんの声が途中でばんばん変わる」: 別の回に読ませると声の高さ・調子が変わる（上級者編は最後の1場面だけ別の回で約2半音ずれた）
+    //   → 対話は、できるだけ1人1回で通す（既定 80場面・3200字）。入りきらないときは字数で均等に分け、1〜2場面だけの回を作らない
+    const DM = +arg("max", 80), DC = +arg("chars", 3200), L = (x) => x.reduce((n, s) => n + s.narration.length, 0);
     for (const w of [...new Set(S.scenes.map(who))]) {
-      for (const s of S.scenes) if (who(s) === w) add(s, false);
+      const mine = S.scenes.filter((s) => who(s) === w), k = Math.max(Math.ceil(mine.length / DM), Math.ceil(L(mine) / DC)), per = L(mine) / k;
+      let done = 0, n = 0;
+      for (const s of mine) { if (cur.length && n < k - 1 && done + s.narration.length / 2 > per * (n + 1)) { chunks.push(cur); cur = []; n++; } cur.push(s); done += s.narration.length; }
       if (cur.length) { chunks.push(cur); cur = []; }
     }
   } else {

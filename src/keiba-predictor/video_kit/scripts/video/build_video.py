@@ -281,11 +281,11 @@ def main():
     timing = []
     for sc in script["scenes"]:
         a = aud_dir / f"{tag}_{sc['id']:02d}.wav"
-        if a.exists() and dialog:     # 頭と尻の無音を詰めた声を使う（元の声は audio/ にそのまま残る）
+        if a.exists() and dialog and "pause" not in sc:     # 頭と尻の無音を詰めた声を使う（元の声は audio/ にそのまま残る）
             t2 = tmp / f"{tag}_t{sc['id']:02d}.wav"
             subprocess.run(["ffmpeg", "-y", "-i", str(a), "-af", TRIM, "-c:a", "pcm_s16le", str(t2)], check=True, capture_output=True)
             a = t2 if wav_sec(t2) > 0.2 else a
-        sc["_sec"] = round(wav_sec(a) + pad_s, 2) if a.exists() else float(sc["sec"])
+        sc["_sec"] = round(wav_sec(a) + float(sc.get("pause", pad_s)), 2) if a.exists() else float(sc["sec"])   # 2026-12-16 "pause"＝次のせりふまでの間（audio/dialog_gaps.py が場面ごとに決める。無ければ一律）
         # 2026-11-20 場面の長さをコマ（1/30秒）の倍数に切り上げる。映像はコマ単位に切り上がるので、そろえないと
         #   映像だけ1場面に約0.02秒ずつ遅れ、90場面で約1.5秒ずれた（アイコンの光り・口パクが声に遅れる）
         sc["_sec"] = __import__("math").ceil(round(sc["_sec"] * FPS, 3)) / FPS
