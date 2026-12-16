@@ -1,0 +1,45 @@
+{
+  "_説明": "archive_to_gdrive.ps1 の設定。しばらく触っていない作業フォルダを Cドライブ → Googleドライブ へ移す（コピー→全ファイル照合→元を削除）。",
+  "dest_root": "G:\\マイドライブ\\claude",
+  "min_age_days": 14,
+  "max_gb_per_run": 5,
+  "min_c_free_gb_after": 5,
+  "skip_dirs_in_copy": ["node_modules", "__pycache__", ".git", ".remotion", ".cache"],
+  "categories": {
+    "book": "01_電子書籍",
+    "keiba": "02_競馬",
+    "video": "03_動画・ショート",
+    "other": "04_その他"
+  },
+  "listings_subfolder": "Kindle紹介文",
+  "log_csv_name": "00_移動の記録.csv",
+  "log_header": "移した日時,元の場所,移した先,ファイル数,容量MB,最後に触った日",
+  "misc_sub": "レース別の動画",
+  "sources": [
+    {
+      "path": "C:\\Users\\User\\dev\\move\\output",
+      "mode": "auto",
+      "keep": [
+        "営業", "shared-bgm", "share", "keiba_sns", "keiba_youtube",
+        "pharmacist_100days", "ai-mercari-sedori", "yt-thumbnail-noa-script", "research"
+      ],
+      "keiba_pattern": "keiba|ouka|niigata|kitakyushu|cbc-shorts|g3preview|asmeshi",
+      "keiba_sub": "動画・SNS素材",
+      "overrides": {
+        "emotion-control": "book", "shikujiri-kigyou": "book", "conspiracy-psychology": "book",
+        "tsumitate-nisa-20dai": "book", "manga-video6-shorts": "video"
+      }
+    },
+    {
+      "path": "C:\\Users\\User\\Desktop\\競馬予想レポート",
+      "mode": "keiba_report",
+      "_move_only": "日付のフォルダ（20261121 など）と ○○-video だけ移す。daily_pdca・profiles・scripts などプログラムが使う置き場は動かさない",
+      "move_pattern": "^\\d{8}|-video$",
+      "keep": [
+        "20260412", "20260524", "20260830", "20260912", "20261108", "20261115",
+        "20261122", "20261123", "20261128", "20261129", "20261206", "20261213"
+      ],
+      "keiba_sub": "予想レポート"
+    }
+  ]
+}
