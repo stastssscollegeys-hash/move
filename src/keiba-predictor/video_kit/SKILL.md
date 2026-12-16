@@ -113,6 +113,7 @@ description: 競馬の重賞プレビューを、YouTubeの横長の本編動画
          ショート: python scripts/video/build_short.py <script.json>（落ちたら build_short_lowmem.py）
 ⑦ 音の仕上げ: 本編 templates/long/make_bgm_sections.py（場面で3曲切り替え）→ mix_long.py（声 -15LUFS・BGM -30LUFS・効果音を場面の種類で変える）
          ショート: python scripts/video/add_bgm_se.py <script.json> "<曲>.mp3" --bgm-lufs -26 --sevol 1.6（2026-12-04〜 効果音は効果音ラボの素材を台本の中身で自動に当てる＝冒頭ゲート→馬・画像替わりシュッ・黄色の数字=データ音・赤字=警告音・聞き役の質問/驚き/感心・最後キラッ。素材は se-asset-setup-ss でデスクトップ「効果音素材（動画用）」へ。旧の合成音は --se-synth。横の本編も同じ素材＝mix_long.py が章の種類ごとに当てる：章替わりシュッ・データ音・最新情報・馬の紹介シャキーン・注意は警告音・ランキングはルーレット・TOP3ジャジャーン・冒頭ゲート→馬・最後キラッ）
+         TikTok 版（2026-12-16）: 最後の場面（チャンネル登録と高評価だけの場面）を決まった声に差し替える＝python scripts/video/make_tiktok_short.py <script.json>（_raw の段階で）→ script_{tag}_tiktok.json に同じ手順 → {tag}_tiktok_short.mp4 と {tag}_tiktok_caption.txt
 ⑧ 目視: 映像を数か所切り出して、字幕・数字・絵が合っているか見る
 ⑨ サムネ → YouTube素材 → YouTube下書き（docs/workflow.md §6〜8）
 ```
@@ -203,3 +204,11 @@ cd templates/race2d && npm install && npm run render -- out.mp4 --props=frames.j
 
 - `〇〇競馬予想` → あなたのチャンネル名、`マスコットくん` → あなたのキャラクター名（ひな型の台本・指示文の中）
 - キャラクターシート・BGM・効果音・サムネの参考画像は同梱していない → `assets/README.md`
+
+## 掛け合いの間と声のばらつき（2026-12-16）
+- `scripts/audio/even_pitch.py` … 解説役の高さが外れた場面だけ寄せる（level_voices の前）
+- `scripts/audio/dialog_gaps.py` … せりふのつながり方で間を決め、台本の `"pause"` に書く（level_voices のあと・build_video の前）。声の頭と尻に実際に残る無音を測って引く
+- `scripts/check/voice_check.py` … 組み立てのあと、声の外れと、早すぎ・遅すぎの間を測る
+- 組み直したら、音付けの前に `_tmp/<tag>_voice.mp4` を消す（残っていると古い声と映像が使われる）
+- 切り抜きショートは、声を新しく作らず本編の素の声だけで組む（別の回の声はアスメシくんの声が変わる）。見本 `競馬予想レポート/20261227/long_ard/shorts/make_ard_clips.py`
+- 手順と理由の正本は keiba-video-aiai-ss の「掛け合いの間と、アスメシくんの声のばらつき」

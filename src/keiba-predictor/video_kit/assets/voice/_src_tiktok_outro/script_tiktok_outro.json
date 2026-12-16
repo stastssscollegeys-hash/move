@@ -1,0 +1,9 @@
+{
+  "race": "TikTok用の締め（決まった声の素）",
+  "note": "2026-12-16 make_tiktok_short.py が使う締めの声 asumeshi_tiktok_outro_raw.wav の元。作り直すときだけ gen_short_tts.js にかける",
+  "scenes": [
+    {"id": 1, "speaker": "asumeshi", "image": "", "sec": 4.0, "zoom": "none",
+     "narration": "本編は、プロフィールのリンクから見られます。フォローも、よろしくお願いします。",
+     "subtitle": ["本編は", "<y>プロフィールのリンク</y>から", "<y>フォロー</y>も、", "よろしくお願いします。"]}
+  ]
+}
