@@ -134,7 +134,9 @@ def wrap_marked(s: str, wrap: int) -> str:
     cands = [k + 1 for k in range(len(plain) - 1) if plain[k] in "、。！？・　 はがをにでのともへて" and plain[k + 1] not in NG_HEAD]
     cands = [k for k in cands if w(plain[:k]) <= wrap and w(plain[k:]) <= wrap] or cands
     half = w(plain) / 2
-    k_at = min(cands, key=lambda k: abs(w(plain[:k]) - half) - (1.5 if plain[k - 1] in "、。！？" else 0)) if cands else None
+    # 2026-12-17 助詞に見える字のあとでも、次がひらがななら言葉の途中のことが多い（「さが／しではなく」「でし／した」「分けて／も」）→ 句読点を優先し、ひらがなの前は避ける
+    bad = lambda k: -5 if plain[k - 1] in "、。！？" else ((11 if plain[k] in "はがをにでのともへ" else 8) if "ぁ" <= plain[k] <= "ん" else 0)
+    k_at = min(cands, key=lambda k: abs(w(plain[:k]) - half) + bad(k)) if cands else None
     if not k_at:
         k_at = len(plain) // 2
         while k_at < len(plain) - 1 and plain[k_at] in NG_HEAD: k_at += 1
