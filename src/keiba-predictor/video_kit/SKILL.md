@@ -229,6 +229,7 @@ cd templates/race2d && npm install && npm run render -- out.mp4 --props=frames.j
 ## 掛け合いの間と声のばらつき（2026-12-16）
 - `scripts/audio/even_pitch.py` … 解説役の高さが外れた場面だけ寄せる（level_voices の前）
 - `scripts/audio/dialog_gaps.py` … せりふのつながり方で間を決め、台本の `"pause"` に書く（level_voices のあと・build_video の前）。声の頭と尻に実際に残る無音を測って引く
+- `scripts/youtube/yt_analytics_snapshot.py` … YouTube Studio の分析（日別・動画別・流入元別の視聴回数・表示回数・クリック率）を読んで `docs/keiba_youtube_analytics/snapshot_日付.json` に控える（2026-12-25・読むだけ）。視聴数が落ちたときの原因の見方と対策の例は `docs/keiba_youtube_views_drop_20261225.md`
 - `scripts/check/voice_check.py` … 組み立てのあと、声の外れと、早すぎ・遅すぎの間を測る
 - 組み直したら、音付けの前に `_tmp/<tag>_voice.mp4` を消す（残っていると古い声と映像が使われる）
 - 切り抜きショートは、声を新しく作らず本編の素の声だけで組む（別の回の声はアスメシくんの声が変わる）。見本 `競馬予想レポート/20261227/long_ard/shorts/make_ard_clips.py`
