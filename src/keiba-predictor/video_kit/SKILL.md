@@ -25,7 +25,7 @@ description: 競馬の重賞プレビューを、YouTubeの横長の本編動画
 |---|---|---|
 | ショート | 1080x1920・約45〜50秒・8場面前後・最初の5秒で結論 | `templates/short/images_short.py` → `gen_short_tts.js` → `build_short.py` → `add_bgm_se.py` |
 | 本編 | 1920x1080・10分以上（2026-12-17〜）・約100場面・画像20枚前後 | `templates/long/make_long_script.py`・`make_long_prompts.py` → 音声 → `build_video.py` → `mix_long.py` |
-| サムネイル | 1280x720（本編のみ。ショートは公開時に1コマを選ぶ） | `templates/thumbnail/*.txt` → `cdp_chatgpt.mjs` → ffmpeg で16:9。型は3つから選ぶ（いいとこどり `THUMB_hybrid_adopted.txt`／買い方シリーズ／馬券の検証編 `THUMB_kenshou_adopted.txt`＋右上の札 `scripts/youtube/thumb_badge.py`）＝keiba-predictor-ss §3o「本編サムネの型は選べる」 |
+| サムネイル | 1280x720（本編のみ。ショートは公開時に1コマを選ぶ） | `templates/thumbnail/*.txt` → `cdp_chatgpt.mjs` → ffmpeg で16:9。型は3つから選ぶ（いいとこどり `THUMB_hybrid_adopted.txt`／買い方シリーズ／馬券の検証編 `THUMB_kenshou_adopted.txt`＋右上の札 `scripts/youtube/thumb_badge.py`）＋2026-12-25 追加の「アスメシくんが演じる型」`THUMB_enjiru_adopted.txt`（買い方・選び方の本編はまずこれ）＝keiba-predictor-ss §3o「本編サムネの型は選べる」。マイナスな情報を出さない・他チャンネルに寄せすぎない・案は3つまで |
 | YouTube素材 | タイトル案3つ・概要欄（目次つき）・タグ | `templates/youtube/youtube_post_template.txt`・`scripts/youtube/make_youtube_text.py` |
 | YouTube下書き | 非公開のドラフト（公開は人が押す） | `scripts/youtube/yt_studio_cdp.mjs` |
 
