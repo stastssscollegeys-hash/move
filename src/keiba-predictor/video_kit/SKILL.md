@@ -200,6 +200,81 @@ cd templates/race2d && npm install && npm run render -- out.mp4 --props=frames.j
   - 書き出しは16秒の動画で約7秒（Mac Studio）。計算は src/race3d/logic.ts（純粋な関数・テスト `node tests/run-tests.mjs`）、書き出しの確かめ `bash tests/e2e.sh`・`node --test tests/render/hq.test.mjs`（馬が本当に映っているか・続けて書き出しても1コマだけでも同じ画か・外を読みに行く GLB で止まるか。2026-11-20）。horseFile に差し替える馬は1つのファイルで完結した .glb だけ（外の画像を指すものは止まる）
   - 人に渡すとき（zip）は public/horse.glb と public/LICENSE_horse.txt を必ず入れる（無いと「馬のモデルが読めません」で止まる）
 
+## 3D のパターンB「いろいろな視点」（2026-12-17 ユーザー「めっちゃいい」→ 今までの3Dとパターン分けして両方残す）
+
+| | パターンA「中継風」 | パターンB「いろいろな視点」 |
+|---|---|---|
+| 見た目 | 1画面・順位の表つき・スタート→ゴールを速回し | 騎手目線・ラチ沿い・真上・2画面の比較。空と芝は写真の質感 |
+| 向く場面 | 展開予想を短く1本で見せる（約17〜50秒）・ショート（縦）・終わったレース | 「展開が2通りに分かれたら」を見比べる・見せ場を作りたい重賞（見本は72秒・横長だけ） |
+| 道具 | 上の「レース展開の3D」（Race3DHQ） | `src/views-index.ts`・`src/Race3DViews.tsx`・`src/race3d/ViewScene.tsx`・`scripts/race3d_views/`・素材 `assets/race3d_views/` |
+
+どちらで作るかの指定がなければ、作る前に A か B かを聞く。
+
+- 2026-12-18 人に渡せる形のスキル `.claude/skills/keiba-3d-sim-ss/` を作った（race.json 1つで A・B を作り分ける・字幕とカットの時刻は自動・個人の情報やキャラは入っていない）。別のレースの B はこちらのほうが早い（アスメシくんは race.json の `guide` に絵を指定）。配布用の zip はこのフォルダから作る
+
+**パターンBの手順**（作業フォルダ＝レースのフォルダの中に `sim3d/`。以下 SIM_DIR）
+1. `SIM_DIR/public/` に `assets/race3d_views/` の素材・`templates/race2d/public/horse.glb`・`assets/icon_asumeshi.png`・`assets/icon_asumeshi_open.png` を置く
+2. `scripts/race3d_views/make_data_朝日杯見本.py` を `SIM_DIR/make_data.py` に写し、NAMES（馬番順）・枠・ラップ・race を書き換えて動かす → `public/sim_A.json`・`sim_B.json`（2通りの展開・等倍の位置）。道中の並びは近走の4コーナーの位置の順（馬番順にすると中団の馬が後ろへ行く）
+3. `Race3DViews.tsx` の NAME（馬番）・COL・SHOTS（カットの時刻・字幕）・題名・Plate・End（着順と前半のタイム）・Foot（注記）をレースに合わせる。🔴 字幕は sim の順位の数字（frame の rank・gap）と突き合わせてから書く（見本で「2頭の差がまるで違う」と書いたが、実際は並びがほぼ同じだった）
+4. `SIM_DIR=… bash scripts/race3d_views/stills.sh lead:60 mid:200 …` で束ね直して静止画を確かめる（`SIM_DIR=… python sheet.py lead:60 …` で1枚に並べる）
+5. `SIM_DIR=… bash render_all.sh`（1カット1〜2分・できているものは飛ばす。直したカットは clips から消す）→ `SIM_DIR=… BGM=<mp3> OUT=<名前>.mp4 bash join.sh`。`SIM_DIR/bundle` は終わったら消す
+- 予想の印として出さない版は「着順とタイムは仮の計算」の注記を必ず残す。枠順の発表前は「馬番・枠は仮」も入れる
+- 声は無い（見本は字幕とBGMだけ）。掛け合いの本編に入れる形と縦の画面は、まだ作っていない
+- 参考にした動画（馬簿 - babo「ゴルシワープ」）は過去の名レースの再現。同じ構成・画面・題材にしない
+- 🟡 分かっている不具合（未修正）: `Race3DViews.tsx` は光の向き先（target）を光の子に置いているので、光がほぼ水平になり馬の影が出ない。直し方は下のパターンCと同じ（向き先を場面に直接置く）。直すと見た目が変わるので、書き出して確かめてから
+
+## 3D のパターンC「写実の空撮カット」（2026-12-30 ユーザー「写実で一旦作りましょう」→ 京都金杯で34秒を作り、スキルに反映の指示）
+
+馬群を斜め上から追う短いカット（1カット6〜8秒）を何本かつなぐ形。パターンBと同じ sim（`sim_A.json`）を読む。3D は A・B・C の3つになったので、指定がなければ作る前にどれかを聞く。
+
+| | 中身 |
+|---|---|
+| 見た目 | 低い日差しの長い影・動きのぶれで流れる地面・手前と奥のぼかし・名札（馬番と馬名）と役割のひとこと・左上に問いかけ・左下に注記 |
+| 馬と騎手 | 馬は同梱の horse.glb（毛色5種・鹿毛系は脚先を黒く）。騎手は人の形（前傾・枠の色のヘルメット・勝負服の柄・白いズボン・長靴・手綱）、ゼッケンは紺地に白の番号 |
+| 向く場面 | 本編の「展開」の章・展開だけのショートの素材。1カットに名札は3〜4頭まで |
+| 道具 | `src/aerial-index.ts`・`src/motion/Aerial.tsx`・`src/motion/jockey.ts`・`scripts/motion/aerial_render_cut.sh`・見本 `scripts/motion/sample_kk/aerial_make_cuts.py` |
+
+**手順**（作業フォルダ＝以下 SIM_DIR）
+1. `SIM_DIR/public/` に `assets/race3d_views/` の素材（env.hdr・grass.jpg・grass_n.jpg・sky.jpg）・`templates/race2d/public/horse.glb`・sim（パターンBの手順2で作る `sim_A.json`）・`fonts/`（下の「動く図」と同じ字体）を置く
+2. `sample_kk/aerial_make_cuts.py` を `SIM_DIR/make_cuts.py` に写し、カットごとに「長さ `sec`・レースの時刻 `t`（[カットの秒, レースの秒] の組）・追う馬 `follow`・カメラ（外ラチ側へ `side`・前へ `ahead`・高さ `h`）・名札 `tags`（馬番・役割・色・ずらす向き・出す時刻）」を書く → `python make_cuts.py 6` → `cuts/c1.json …`
+   - 🔴 役割のひとことは sim の順位（frame の rank）と突き合わせてから書く。脚質は近走の通過順から
+   - ゴール前のカットは、先頭がゴールする時刻で終える（ゴール後は馬の位置が止まり、向きが取れず映らなくなる）
+   - スタートを前から撮ると馬が小さく向きも不自然だった → 横からの空撮にそろえる
+3. 構図は1コマだけ先に見る: `npx remotion still src/aerial-index.ts Aerial x.jpg --frame=<コマ> --public-dir=SIM_DIR/public --props=SIM_DIR/cuts/c1.json --gl=angle`（コマ数は 30×sub コマ/秒で数える）
+4. `SIM_DIR=… bash scripts/motion/aerial_render_cut.sh <番号> 6` を1カットずつ前面で回す（sub=6 で6秒のカットが約4分半・34秒ぶんで約25分）→ ffmpeg の concat でつなぐ
+- 動きのぶれ: 30×sub コマ/秒で書き出し、`tmix` で sub コマずつ重ねる。sub=3 は柵が3重に見えた → 本番は6
+- 光: 向き先（target）は光の子にせず、場面に直接置く（子にすると位置が光からの相対になり、光が水平になって影が消える）。日の向きはコースに対して固定（`sun`・`sunAt`）
+- 注記は必ず入れる: 「展開の見込み（イメージ）・馬番と枠は仮です。印ではありません」（枠順の発表前）
+- 🟡 v1（京都金杯・`20270104/motion_kk/sim_test/out/kk_sim_real_v1.mp4`）に残っている粗: 全体が暗く黄緑に寄る（暖色の重ねと露出）／「残り◯m」の数字が動きのぶれで読みにくい（文字も一緒に重ねているため。文字は別に重ねる）／声と効果音なし／勝負服は仮の柄（実際の馬主の服ではない）／馬の体の作り込み（筋肉・毛並み）は見本に届かない。無料で商用に使える写実の「馬＋騎手・走る動きつき」のモデルは、探した範囲では見つからなかった
+- 参考にした動画（ヨルの競馬）は撮り方と画面の作りの見本。色・字体・名札の形はアスメシの作風にする
+
+## 「動く図」の形（全編を動く図で組む本編・2026-12-30 ユーザー「アニメライクで、より人の興味を持ってもらえるように」→ 京都金杯で最初の区切り 2分5秒を作り、スキルに反映の指示）
+
+1枚絵に字幕を乗せる「基本の形」とは別の、画面の作り方。せりふに合わせて、数字・棒・点・カードが1つずつ動いて出る。合いの手あり（解説役が右・聞き役が左に立ち、話している側が声に合わせて弾み、吹き出しが出る）。分析は `docs/keiba_video_reference/企画_追加分.md` の「追加6」。
+
+- 🟡 まだ試作: できているのは「つかみ＋1章 人気」まで。ユーザーの直しはこれから（見てほしい点＝アニメ調の度合い・吹き出しとキャラ・テンポ・つかみの切り口）。「基本の形」を置き換えるものではない。この形で作るのは、ユーザーが「動く図で」と言ったとき
+- 見た目: クリーム色のカード・濃い茶の輪郭・朱／金／青・字体は M PLUS Rounded 1c と Dela Gothic One。他チャンネルの見た目に寄せない
+- 中身の決まり（冒頭を挨拶で始めない・発売前は印と買い目を出さない・声は Gemini TTS・速さは全場面同じ・声の検証2回・10分以上）は、ほかの形と同じ
+
+**道具**
+- 画面: `templates/race2d/src/motion-index.ts`・`src/motion/Root.tsx`・`src/motion/Motion.tsx`（画面の部品 `VIEWS`＝hook・ladder・zero・top3・dots・bars・kyoto・runs・prev10・next。新しい章は部品を足す）
+- 時刻表: `scripts/motion/build_props.py`（台本と声 → `public/voice.wav`・`public/props.json`）
+- キャラの絵: `scripts/motion/cut_poses.py`（緑の背景に4体並べて描かせた絵を1体ずつに切る）
+- 書き出し: `scripts/motion/render_motion.sh`（約30秒ずつ書き出してつなぎ、声とBGMを入れる）
+- 見本（京都金杯）: `scripts/motion/sample_kk/`＝`make_script.py`（台本・数字の突き合わせつき）・`viewdata.json`（画面に出す数字）・`prompts/`（背景・キャラ・馬の絵の指示）
+
+**手順**（作業フォルダ＝レースのフォルダの中に `motion_xx/`。以下 W）
+1. 台本: `sample_kk/make_script.py` を写して書き換える。場面ごとに、話し手・読ませる文・吹き出しの文に加えて `view`（どの画面か）・`step`（その画面の何段目から始めるか）・`cues`（せりふの途中で段を進める位置 0〜1）・`pose`（2人の絵）を書く。🔴 画面に出す数字は、集計の元ファイルと assert で突き合わせる（外れたら止まる）
+2. 絵（ChatGPT）: 背景1枚・馬の絵・キャラ4ポーズ×2人（緑の背景に横並び）。`python scripts/motion/cut_poses.py gen/ASU_POSES.png W/public asu point,shock,think,happy`・`… FAN_POSES.png W/public fan smile,shock,doubt,yes`。背景と馬の絵は 1920×1080 の jpg にして `W/public/` へ
+3. 字体: `W/public/fonts/` に `MPLUSRounded1c-Black.ttf`・`MPLUSRounded1c-ExtraBold.ttf`・`DelaGothicOne-Regular.ttf`（Google Fonts・OFL。`https://github.com/google/fonts/raw/main/ofl/mplusrounded1c/…`・`…/ofl/delagothicone/…`。重いのでリポジトリには入れていない）
+4. 声: いつもどおり（tts_chunks.js → split → realign → 速さと大きさ → `voice_check.py --nogap --asr` → `dialog_gaps.py`）
+5. `python scripts/motion/build_props.py W/script_xx.json --viewdata W/viewdata.json --bgm <曲.mp3>`
+6. 1コマずつ見て直す: `cd templates/race2d && npx remotion still src/motion-index.ts Motion x.jpg --frame=<コマ> --public-dir=W/public --props=W/public/props.json`
+7. `bash scripts/motion/render_motion.sh W W/<名前>.mp4`（できている部分は飛ばす。画面を直したら、その部分の `_parts/pN.mp4` を消す）→ 組み立て後の `voice_check.py`
+- 吹き出しの字の大きさは文の長さで決まる（44字まで48・58字まで42・74字まで38・それより長いと34）。74字を超えるせりふは2つに分ける
+- スタンプ（「たまたま？」など）は、数字やカードに重ならない場所を1コマずつ確かめて置く
+- 🟡 残っている粗: 吹き出しの改行が言葉の途中で切れる所がある／動画が見込みより2コマ短い
+
 ## 本編の中で過去の動画を勧める（声＋画面のパネル＋カード・2026-12-19）
 ユーザー指示「カードに設定した動画を見るように動画の中でも促して、画面上にリンクとサムネを表示して」「過去に公開した動画で、作ってる動画と親和性のある内容の動画を勧める形で」「いろんな動画の視聴を増やして登録者と再生数を増やしたい」。横長の本編は毎回やる（ショートはカードが張れないので、これまでどおり関連動画でつなぐ）。
 
@@ -230,7 +305,7 @@ cd templates/race2d && npm install && npm run render -- out.mp4 --props=frames.j
 - `scripts/audio/even_pitch.py` … 解説役の高さが外れた場面だけ寄せる（level_voices の前）
 - `scripts/audio/dialog_gaps.py` … せりふのつながり方で間を決め、台本の `"pause"` に書く（level_voices のあと・build_video の前）。声の頭と尻に実際に残る無音を測って引く
 - `scripts/youtube/yt_analytics_snapshot.py` … YouTube Studio の分析（日別・動画別・流入元別の視聴回数・表示回数・クリック率）を読んで `docs/keiba_youtube_analytics/snapshot_日付.json` に控える（2026-12-25・読むだけ）。視聴数が落ちたときの原因の見方と対策の例は `docs/keiba_youtube_views_drop_20261225.md`
-- `scripts/check/voice_check.py` … 組み立てのあと、声の外れと、早すぎ・遅すぎの間を測る
+- `scripts/check/voice_check.py` … 🔴 動画を作るたびに必ず2回（2026-12-21 ユーザー指示）。①速さと大きさをそろえたあと `--nogap --asr` ②組み立てのあと（引数なし）。場面ごとの声変わり（高さ・声の質・速さ・前半と後半の高さの差。1つの場面の途中で声色だけ変わる所は測れない＝耳で聞く）、だぶり（同じ文の読み直し＝文字起こし／声の二重＝15〜60ミリ秒おくれの重なり）、音量（場面ごとの大きさ・となりとの段差・場面の中の上げ下げ）、早すぎ・遅すぎの間を測る。🔴 必ず直す／🟡 耳で確かめる に分けて出し、🔴 があれば終了コード1。ショート・切り抜きでも回す
 - 組み直したら、音付けの前に `_tmp/<tag>_voice.mp4` を消す（残っていると古い声と映像が使われる）
 - 切り抜きショートは、声を新しく作らず本編の素の声だけで組む（別の回の声はアスメシくんの声が変わる）。見本 `競馬予想レポート/20261227/long_ard/shorts/make_ard_clips.py`
 - 手順と理由の正本は keiba-video-aiai-ss の「掛け合いの間と、アスメシくんの声のばらつき」

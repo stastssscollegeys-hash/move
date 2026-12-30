@@ -1,0 +1,4 @@
+horse.glb … Quaternius「Horse」CC0（poly.pizza）
+sky.jpg / env.hdr … Poly Haven「kloofendal_48d_partly_cloudy_puresky」CC0
+grass.jpg / grass_n.jpg … ambientCG「Grass004」CC0
+コースの形 … © OpenStreetMap contributors（画面に表記）
