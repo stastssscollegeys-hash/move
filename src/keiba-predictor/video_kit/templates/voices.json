@@ -1,5 +1,5 @@
 {
-  "_説明": "話し手ごとの声（Gemini TTS の声の名前）と読み方。台本の各場面の \"speaker\" でどれを使うか選ぶ（無ければ narrator）。台本の \"speakers\" で上書きできる。2026-11-19。role＝kaisetsu（解説役：中身・数字・結論を話す・字幕は白と黄色）／kikite（聞き役：見ている人の代弁・字幕は subtitle_color の色）。対話モードで speaker の無い場面は、解説役が話す。対話モードの丸アイコン＝\"icon\"（assets の _on.png／_off.png＋口パク用の _on_open.png の頭の名前・scripts/image/make_icons.py で作る）と \"side\"（下の左右の角のどちらに置くか。説明する側＝right・反応する側＝left）と \"name\"（アイコンの下の名前）",
+  "_説明": "話し手ごとの声（Gemini TTS の声の名前）と読み方。台本の各場面の \"speaker\" でどれを使うか選ぶ（無ければ narrator）。台本の \"speakers\" で上書きできる。2026-11-19。role＝kaisetsu（解説役：中身・数字・結論を話す・字幕は白と黄色）／kikite（聞き役：見ている人の代弁・字幕は subtitle_color の色）。対話モードで speaker の無い場面は、解説役が話す。対話モードの丸アイコン＝\"icon\"（assets の _on.png／_off.png＋口パク用の _on_open.png の頭の名前・scripts/image/make_icons.py で作る）と \"side\"（下の左右の角のどちらに置くか。説明する側＝right・反応する側＝left）と \"name\"（アイコンの下の名前）。\"pitch_hz\"＝声の高さの基準（Hz）。あれば level_voices.py がその話し手の全場面をこの高さにそろえる（2026-12-30・アスメシくんは 250＝これまでの本編の高めの場面の高さ。聞き役には付けない）",
   "speakers": {
     "narrator": {
       "label": "",
@@ -10,6 +10,7 @@
       "role": "kaisetsu",
       "label": "アスメシ",
       "voice": "Leda",
+      "pitch_hz": 250,
       "style": "かわいい子馬のマスコットキャラクターが、自分で調べたデータを、自信をもって分かりやすく説明するように。明るく、はっきり、テンポよく",
       "icon": "assets/icon_asumeshi",
       "side": "right",

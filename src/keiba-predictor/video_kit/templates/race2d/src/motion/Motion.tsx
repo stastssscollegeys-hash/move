@@ -187,7 +187,7 @@ const Dots: React.FC<V> = ({f, at, d}) => (
         </div>
       );
     })}
-    <Stamp f={f} at={at(6)} x={1330} y={300} text="頭数が多いだけ？" color={BLUE} size={80} rot={-3} />
+    <Stamp f={f} at={at(6)} x={1255} y={300} text="頭数が多いだけ？" color={BLUE} size={64} rot={-3} />
   </AbsoluteFill>
 );
 
@@ -390,7 +390,7 @@ const Talk: React.FC<{p: MotionProps; f: number}> = ({p, f}) => {
           </svg>
           <div style={{position: 'absolute', left: 14, top: -24, fontFamily: F1, fontWeight: 900, fontSize: 26, color: '#fff', background: right ? PINK : BLUE, border: `4px solid ${INK}`, borderRadius: 16, padding: '0 16px', ...(right ? {left: 'auto', right: 14} : {})}}>{right ? 'アスメシ' : '競馬ファン'}</div>
           <div style={{position: 'absolute', inset: '14px 34px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: F1, fontWeight: 900, fontSize: fs, lineHeight: 1.32, color: INK, textAlign: 'center', lineBreak: 'strict'}}>
-            <div>{rich(ln.text)}</div>
+            <div lang="ja" style={{wordBreak: 'auto-phrase' as never, textWrap: 'balance' as never}}>{rich(ln.text)}</div>
           </div>
         </div>
       ) : null}
