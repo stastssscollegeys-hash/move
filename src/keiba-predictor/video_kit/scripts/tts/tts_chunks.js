@@ -26,7 +26,10 @@ const GAP = "段落と段落のあいだは、かならず2秒ほど間をあけ
   const tag = path.basename(sp).replace(/^script_|\.json$/g, ""), out = path.join(path.dirname(sp), "_chunks");
   fs.mkdirSync(out, { recursive: true });
   const SP = g.speakers(S);
-  const who = (s) => s.speaker || "narrator";
+  // 2026-12-03 対話の台本（speaker を書いた場面が1つでもある）では、speaker の無い場面は解説役（role＝kaisetsu）の声で読む
+  //   （SKILL.md「speaker を書かない場面はアスメシ（解説役）が話す」・build_video.py の光る人と同じ。前は語りの声 narrator で読んでいた）
+  const kaisetsu = S.scenes.some((s) => s.speaker) ? (Object.keys(SP).find((k) => SP[k].role === "kaisetsu") || "narrator") : "narrator";
+  const who = (s) => s.speaker || kaisetsu;
   for (const s of S.scenes) if (!SP[who(s)]) { console.error(`場面${s.id}: 話し手「${who(s)}」が voices.json にありません`); process.exit(1); }
   // チャンク分け: 1人の語りのときは、同じ画像が続く間をまとめる（最大 MAX 場面・CHARS 字）
   // 2026-11-19 対話モード（話し手が2人以上）: 話し手ごとに台本じゅうのせりふを集めてまとめる（場面は飛び飛びでよい。切ったあとは場面の id で元の順に並ぶ）

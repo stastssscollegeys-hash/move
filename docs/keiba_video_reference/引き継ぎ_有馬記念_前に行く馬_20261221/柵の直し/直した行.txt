@@ -1,0 +1,11 @@
+■ render/src/race3d/Scene.tsx（パターン A）の106行目あたり
+直す前:
+    const rails = [dirt?.[0], dirt?.[1], turf?.[0], turf?.[1], turfOut?.[0], turfOut?.[1]].filter(Boolean) as number[][][];
+直した後:
+    const rails = [dirt?.[0], dirt?.[1], turf?.[0] ?? turfOut?.[0], turfOut ? turfOut[1] : turf?.[1]].filter(Boolean) as number[][][];
+
+■ render/src/race3d/ViewScene.tsx（パターン B）の97行目あたり
+直す前:
+    const posts: THREE.Matrix4[] = []; const rings = [T[0], T[1], s['芝']?.[0], s['ダート']?.[0], s['ダート']?.[1]].filter(Boolean) as number[][][];
+直した後:
+    const rings = [T[1], s['芝']?.[0] ?? T[0], s['ダート']?.[0], s['ダート']?.[1]].filter(Boolean) as number[][][];

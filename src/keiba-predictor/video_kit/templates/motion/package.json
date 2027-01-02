@@ -1,0 +1,11 @@
+{
+ "name": "keiba-motion",
+ "private": true,
+ "description": "本編の動く画面（カードの図・2人の全身と吹き出し・章）。plan.json を描く。node_modules は ../race2d のものを使う",
+ "dependencies": {
+  "@remotion/cli": "4.0.541",
+  "react": "18.3.1",
+  "react-dom": "18.3.1",
+  "remotion": "4.0.541"
+ }
+}
