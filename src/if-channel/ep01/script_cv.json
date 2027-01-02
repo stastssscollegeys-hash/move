@@ -1,0 +1,199 @@
+{
+ "speakers": {
+  "narrator": {
+   "label": "",
+   "voice": "Charon",
+   "style": "落ち着いた大人の男性の語り。淡々と、でも少しとぼけたユーモアをにじませて。短い文は間をとって言い切る。かぎかっこのせりふは、食堂のおかみさんがあきれて言うように少し声色を変える"
+  },
+  "you": {
+   "voice": "Achird",
+   "style": "25歳のごく普通の男性。少し頼りなく、人がよい。調子に乗りやすい。アニメの登場人物のせりふとして、気持ちをのせて自然に話す。大げさにしすぎない"
+  },
+  "okami": {
+   "voice": "Gacrux",
+   "style": "下町の定食屋を一人で切り盛りする50代のおかみさん。さばさばして、ぶっきらぼうだが情がある。低めの落ち着いた声で、短く言い切る。アニメの登場人物のせりふとして自然に話す"
+  }
+ },
+ "scenes": [
+  {
+   "id": 1,
+   "speaker": "okami",
+   "narration": "これ、誰？",
+   "image": "x"
+  },
+  {
+   "id": 2,
+   "speaker": "okami",
+   "narration": "出世払いでいいよ。そのかわり、皿、洗っていきな",
+   "image": "x"
+  },
+  {
+   "id": 3,
+   "speaker": "narrator",
+   "narration": "あなたはおかみさんに言います。",
+   "image": "x"
+  },
+  {
+   "id": 4,
+   "speaker": "you",
+   "narration": "これ全部、知ってたんですよ",
+   "image": "x"
+  },
+  {
+   "id": 5,
+   "speaker": "narrator",
+   "narration": "おかみさんは言います。",
+   "image": "x"
+  },
+  {
+   "id": 6,
+   "speaker": "okami",
+   "narration": "へえ。じゃあ、明日の天気は？",
+   "image": "x"
+  },
+  {
+   "id": 7,
+   "speaker": "okami",
+   "narration": "あんた、これ、全部食べるの？",
+   "image": "x"
+  },
+  {
+   "id": 8,
+   "speaker": "okami",
+   "narration": "利子はいらない。そのかわり、毎日うちで食べな",
+   "image": "x"
+  },
+  {
+   "id": 9,
+   "speaker": "narrator",
+   "narration": "あなたはおかみさんにも勧めます。",
+   "image": "x"
+  },
+  {
+   "id": 10,
+   "speaker": "you",
+   "narration": "絶対に申し込んでください",
+   "image": "x"
+  },
+  {
+   "id": 11,
+   "speaker": "narrator",
+   "narration": "おかみさんは300万円になったところで言います。",
+   "image": "x"
+  },
+  {
+   "id": 12,
+   "speaker": "okami",
+   "narration": "もう十分。売るわ",
+   "image": "x"
+  },
+  {
+   "id": 13,
+   "speaker": "narrator",
+   "narration": "あなたは言います。",
+   "image": "x"
+  },
+  {
+   "id": 14,
+   "speaker": "you",
+   "narration": "まだ上がりますよ",
+   "image": "x"
+  },
+  {
+   "id": 15,
+   "speaker": "narrator",
+   "narration": "おかみさんは言います。",
+   "image": "x"
+  },
+  {
+   "id": 16,
+   "speaker": "okami",
+   "narration": "未来を知ってるんじゃなかったの？",
+   "image": "x"
+  },
+  {
+   "id": 17,
+   "speaker": "narrator",
+   "narration": "おかみさんは聞きます。",
+   "image": "x"
+  },
+  {
+   "id": 18,
+   "speaker": "okami",
+   "narration": "それ、買う人がいなくなった月は、どうするの？",
+   "image": "x"
+  },
+  {
+   "id": 19,
+   "speaker": "narrator",
+   "narration": "あなたは言います。",
+   "image": "x"
+  },
+  {
+   "id": 20,
+   "speaker": "you",
+   "narration": "大丈夫です。いつ終わるか、知ってますから",
+   "image": "x"
+  },
+  {
+   "id": 21,
+   "speaker": "narrator",
+   "narration": "おかみさんは言います。",
+   "image": "x"
+  },
+  {
+   "id": 22,
+   "speaker": "okami",
+   "narration": "おめでとう。で、その1億円、どこにあるの？",
+   "image": "x"
+  },
+  {
+   "id": 23,
+   "speaker": "you",
+   "narration": "……土地の中です",
+   "image": "x"
+  },
+  {
+   "id": 24,
+   "speaker": "okami",
+   "narration": "じゃあ、ツケは？",
+   "image": "x"
+  },
+  {
+   "id": 25,
+   "speaker": "you",
+   "narration": "……来月で",
+   "image": "x"
+  },
+  {
+   "id": 26,
+   "speaker": "narrator",
+   "narration": "あなたは考えます。",
+   "image": "x"
+  },
+  {
+   "id": 27,
+   "speaker": "you",
+   "narration": "土地はまだ大丈夫だ。もう少し上がってから売ろう",
+   "image": "x"
+  },
+  {
+   "id": 28,
+   "speaker": "narrator",
+   "narration": "おかみさんは、全部断っていました。",
+   "image": "x"
+  },
+  {
+   "id": 29,
+   "speaker": "okami",
+   "narration": "店やめたら、あんた、どこで食べるのよ",
+   "image": "x"
+  },
+  {
+   "id": 30,
+   "speaker": "okami",
+   "narration": "だから、これ、誰？",
+   "image": "x"
+  }
+ ]
+}

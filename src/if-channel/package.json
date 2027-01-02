@@ -1,0 +1,5 @@
+{
+  "name": "if-channel",
+  "private": true,
+  "description": "「過去に戻れたら」チャンネルの画面（人物と小物をSVGで描いて動かす）。node_modules は keiba-predictor/video_kit/templates/race2d のものをジャンクションで共用"
+}
